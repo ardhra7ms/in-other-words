@@ -178,6 +178,30 @@ class ExhibitTests(unittest.TestCase):
         self.page.keyboard.press('Escape')
         self.assertTrue(self.page.locator('#letter-note').is_hidden())
 
+    def test_card_labels_are_centered_in_equal_columns(self):
+        self.page.emulate_media(reduced_motion='reduce')
+        for width in [1440, 320]:
+            self.page.set_viewport_size({'width': width, 'height': 900})
+            self.page.goto(BASE_URL)
+            for letter in ['ph', 'e', 'aa', 'i', 'ooh']:
+                with self.subTest(width=width, letter=letter):
+                    self.page.locator(f'.butterfly[data-letter="{letter}"]').focus()
+                    geometry = self.page.locator('#letter-note').evaluate("""card => {
+                        const heading = card.querySelector('h2');
+                        const h = heading.getBoundingClientRect();
+                        const g = card.querySelector('.note-glyph').getBoundingClientRect();
+                        const c = card.getBoundingClientRect();
+                        const text = document.createRange(); text.selectNodeContents(heading);
+                        const t = text.getBoundingClientRect();
+                        return {columnsMatch: Math.abs(h.width - g.width) < 1,
+                            textIsCentered: Math.abs((t.left + t.right) / 2 - (h.left + h.right) / 2) < 1,
+                            textInside: t.left >= c.left + 20 && t.right <= g.left - 10,
+                            symmetric: Math.abs((h.left + h.right + g.left + g.right) / 2 - c.left - c.right) < 1,
+                            compact: c.height <= 180,
+                            fitsScreen: c.left >= 0 && c.right <= innerWidth};
+                    }""")
+                    self.assertTrue(all(geometry.values()), geometry)
+
     def test_expanded_butterflies_have_nonoverlapping_targets(self):
         self.page.emulate_media(reduced_motion='reduce')
         for width in [320, 390, 701, 1050, 1440]:
