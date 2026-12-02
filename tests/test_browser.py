@@ -195,7 +195,7 @@ class ExhibitTests(unittest.TestCase):
                         const t = text.getBoundingClientRect();
                         return {columnsMatch: Math.abs(h.width - g.width) < 1,
                             textIsCentered: Math.abs((t.left + t.right) / 2 - (h.left + h.right) / 2) < 1,
-                            textInside: t.left >= c.left + 20 && t.right <= g.left - 10,
+                            textInside: t.left >= h.left && t.right <= h.right,
                             symmetric: Math.abs((h.left + h.right + g.left + g.right) / 2 - c.left - c.right) < 1,
                             compact: c.height <= 180,
                             fitsScreen: c.left >= 0 && c.right <= innerWidth};
@@ -578,11 +578,13 @@ class ExhibitTests(unittest.TestCase):
                 issues = [{'id': issue['id'], 'nodes': [node['target'] for node in issue['nodes']]} for issue in result['violations']]
                 self.assertEqual(issues, [], f'{route} at {width}px: {json.dumps(issues)}')
                 if route == 'tree':
-                    self.page.locator('.butterfly').first.focus()
-                    opened = self.page.evaluate("""async () => axe.run(document, {
-                        runOnly: {type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']}
-                    })""")
-                    self.assertEqual([issue['id'] for issue in opened['violations']], [])
+                    for letter, motion in [('a', 'no-preference'), ('ph', 'reduce')]:
+                        self.page.emulate_media(reduced_motion=motion)
+                        self.page.locator(f'.butterfly[data-letter="{letter}"]').focus()
+                        opened = self.page.evaluate("""async () => axe.run(document, {
+                            runOnly: {type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']}
+                        })""")
+                        self.assertEqual([issue['id'] for issue in opened['violations']], [], f'{letter} at {width}px')
 
 
 if __name__ == '__main__':
