@@ -1,0 +1,565 @@
+import json
+import os
+from pathlib import Path
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
+import unittest
+from urllib.parse import urlsplit
+
+from playwright.sync_api import sync_playwright
+
+
+BASE_URL = os.environ.get('TEST_URL', 'http://127.0.0.1:4173')
+CHROME = os.environ.get(
+    'CHROME_PATH', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+)
+
+
+class ExhibitTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.playwright = sync_playwright().start()
+        cls.browser = cls.playwright.chromium.launch(
+            executable_path=CHROME if Path(CHROME).exists() else None,
+            headless=True,
+        )
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close()
+        cls.playwright.stop()
+
+    def setUp(self):
+        self.context = self.browser.new_context(viewport={'width': 1440, 'height': 1000})
+        self.page = self.context.new_page()
+        self.errors = []
+        self.page.on('pageerror', lambda error: self.errors.append(str(error)))
+        self.page.goto(BASE_URL)
+        self.page.wait_for_function("document.querySelectorAll('.butterfly').length === 36")
+
+    def tearDown(self):
+        self.assertEqual(self.errors, [])
+        self.context.close()
+
+    def navigate(self, name):
+        if self.page.locator('body').get_attribute('data-view') == name:
+            return
+        self.page.locator(f'[data-route="{name}"]').click()
+        self.page.locator(f'#{name}-view').wait_for(state='visible')
+
+    def test_hover_keyboard_dismissal_and_motion(self):
+        first = self.page.locator('.butterfly').first
+        tree_before = self.page.locator('.tree-art').bounding_box()
+        first.hover(force=True)
+        self.assertTrue(self.page.locator('#letter-note').is_visible())
+        self.assertNotIn('A letter, up close', self.page.locator('#letter-note').inner_text())
+        card_background = self.page.locator('#letter-note').evaluate('el => getComputedStyle(el).backgroundColor')
+        self.assertEqual(card_background, 'rgb(255, 255, 255)')
+        self.assertEqual(self.page.locator('#note-glyph').evaluate('el => getComputedStyle(el).backgroundColor'), card_background)
+        self.assertEqual(first.get_attribute('aria-expanded'), 'true')
+        self.assertTrue(self.page.locator('#note-audio').is_disabled())
+        self.assertEqual(self.page.locator('#note-audio-state').inner_text(), 'Recording to come')
+        self.assertEqual(first.locator('svg').evaluate("el => getComputedStyle(el).animationPlayState"), 'paused')
+        self.page.locator('#letter-note').hover()
+        self.assertTrue(self.page.locator('#letter-note').is_visible())
+        self.assertEqual(self.page.locator('.tree-art').bounding_box(), tree_before)
+        note_bounds = self.page.locator('#letter-note').bounding_box()
+        stage_bounds = self.page.locator('#tree-stage').bounding_box()
+        self.assertGreaterEqual(note_bounds['x'], stage_bounds['x'])
+        self.assertLessEqual(note_bounds['x'] + note_bounds['width'], stage_bounds['x'] + stage_bounds['width'])
+        target_bounds = first.bounding_box()
+        self.assertTrue(
+            note_bounds['x'] >= target_bounds['x'] + target_bounds['width'] or
+            note_bounds['x'] + note_bounds['width'] <= target_bounds['x'] or
+            note_bounds['y'] >= target_bounds['y'] + target_bounds['height'] or
+            note_bounds['y'] + note_bounds['height'] <= target_bounds['y'],
+            'The full letter card must not cover its butterfly',
+        )
+        self.assertTrue(self.page.locator('#note-audio').is_visible())
+        self.assertLessEqual(self.page.locator('#letter-note').bounding_box()['height'], 180)
+        first.focus()
+        first.press('Enter')
+        self.assertTrue(self.page.locator('.close-note').evaluate('el => el === document.activeElement'))
+        self.page.keyboard.press('Escape')
+        self.assertTrue(self.page.locator('#letter-note').is_hidden())
+        self.assertTrue(first.evaluate('el => el === document.activeElement'))
+        self.page.emulate_media(reduced_motion='reduce')
+        self.page.wait_for_function("document.querySelector('#tree-stage').dataset.paused === 'true'")
+        self.assertEqual(first.locator('svg').evaluate("el => getComputedStyle(el).animationName"), 'none')
+
+    def test_inventory_slots_and_print_reference(self):
+        self.navigate('script')
+        self.assertEqual(self.page.locator('#vowels-grid .letter-tile').count(), 9)
+        self.assertEqual(self.page.locator('#alphabet-grid .letter-tile').count(), 32)
+        self.assertEqual(self.page.locator('#doubtful-grid .letter-tile').count(), 2)
+        self.assertEqual(self.page.locator('#variants-grid .letter-tile').count(), 9)
+        self.assertEqual(self.page.locator('#script-view .glyph-placeholder').count(), 0)
+        self.assertEqual(self.page.locator('#script-view .audio-button:disabled').count(), 52)
+        self.assertNotIn('apostrophe', self.page.locator('#script-view').inner_text().lower())
+        self.assertEqual(self.page.locator('#vowels-grid h3').all_text_contents(), ['A', 'Aa', 'I', 'Ee', 'U', 'Ooh', 'E (É)', 'O', 'Oh'])
+        self.assertEqual(self.page.locator('[data-letter="ts"] h3').inner_text(), 'Ts')
+        self.assertEqual(self.page.locator('#alphabet-grid .letter-tile').evaluate_all('tiles => tiles.map(tile => tile.dataset.letter)'), [
+            'a', 'b', 'c', 'ch', 'd', 'dh', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'ny',
+            'o', 'p', 'ph', 'q', 'r', 's', 'sh', 't', 'ts', 'u', 'v', 'w', 'x', 'y', 'z',
+        ])
+        self.assertEqual(self.page.locator('#doubtful-grid .letter-tile').evaluate_all('tiles => tiles.map(tile => tile.dataset.letter)'), ['chcha', 'jy'])
+        self.assertEqual(self.page.locator('#script-view h2').all_text_contents(), ['The old and the new', 'Doubtful entries', 'Vowels', 'Vowel symbols'])
+        self.assertEqual(self.page.locator('#script-view .letter-tile .field-note').count(), 2)
+        self.assertEqual(self.page.locator('.inventory-note').count(), 0)
+        self.assertEqual(self.page.locator('#script-view .page-intro .eyebrow').count(), 0)
+        self.assertEqual(self.page.locator('#story-view .paper > .eyebrow').count(), 0)
+        self.page.evaluate('window.print = () => window.printRequested = true')
+        self.page.locator('#print-script').click()
+        self.assertTrue(self.page.evaluate('window.printRequested'))
+        self.page.emulate_media(media='print')
+        self.assertTrue(self.page.locator('.site-header').is_hidden())
+        self.assertTrue(self.page.locator('#alphabet-grid').is_visible())
+        self.assertTrue(self.page.locator('#variants-grid').is_visible())
+        self.assertTrue(self.page.locator('.site-footer').is_visible())
+        self.assertIn('This website and its contents are protected by copyright.', self.page.locator('.site-footer').inner_text())
+
+    def test_writing_preserves_input_without_fabricated_conversion(self):
+        self.navigate('write')
+        self.assertTrue(self.page.locator('#latin-input').evaluate('el => el === document.activeElement'))
+        self.assertEqual(self.page.locator('#script-output').inner_text(), 'എഴുതുക')
+        self.page.locator('#latin-input').fill("CHaa’dh nn <img src=x onerror=alert(1)>")
+        self.page.wait_for_function("document.querySelectorAll('.pending-token').length > 0")
+        labels = self.page.locator('.pending-token').all_text_contents()
+        self.assertEqual(labels[:5], ['CH', 'aa', 'dh', 'n', 'n'])
+        self.assertEqual(self.page.locator('.unsupported-token').first.inner_text(), "'")
+        self.assertIn('not a conversion', self.page.locator('#writing-status').inner_text())
+        self.assertGreater(self.page.locator('.unsupported-token').count(), 0)
+        self.assertEqual(self.page.locator('#script-output img').count(), 0)
+        self.assertTrue(self.page.locator('#print-writing').is_disabled())
+        self.page.locator('#clear-input').click()
+        self.assertEqual(self.page.locator('#latin-input').input_value(), '')
+        self.assertTrue(self.page.locator('#clear-input').is_disabled())
+        self.assertEqual(self.page.locator('#script-output').inner_text(), 'എഴുതുക')
+        self.assertTrue(self.page.locator('#latin-input').evaluate('el => el === document.activeElement'))
+
+    def test_native_glyph_assets_and_complete_butterfly_inventory(self):
+        root = Path(__file__).resolve().parents[1]
+        manifest = json.loads((root / 'assets/glyphs/source-map.json').read_text())
+        self.navigate('script')
+        assets = self.page.locator('#script-view .letter-tile').evaluate_all("""async tiles => {
+            await Promise.all(tiles.map(tile => tile.querySelector('img').decode()));
+            return tiles.map(tile => {
+                const image = tile.querySelector('img');
+                const bounds = image.getBoundingClientRect();
+                return {id: tile.dataset.letter, width: image.naturalWidth, height: image.naturalHeight,
+                    displayedWidth: bounds.width, displayedHeight: bounds.height};
+            });
+        }""")
+        self.assertEqual({asset['id'] for asset in assets}, set(manifest['glyphs']))
+        letter_ink_heights = []
+        for asset in assets:
+            with self.subTest(glyph=asset['id']):
+                self.assertEqual([asset['width'], asset['height']], manifest['glyphs'][asset['id']]['size'])
+                self.assertLessEqual(asset['displayedWidth'], asset['width'])
+                self.assertLessEqual(asset['displayedHeight'], asset['height'])
+                self.assertAlmostEqual(asset['displayedWidth'] / asset['displayedHeight'], asset['width'] / asset['height'], delta=.015)
+                if not asset['id'].startswith('sign-') and asset['id'] not in ['chcha', 'jy']:
+                    letter_ink_heights.append((asset['height'] - 16) * asset['displayedHeight'] / asset['height'])
+        self.assertLessEqual(max(letter_ink_heights) / min(letter_ink_heights), 1.4, 'Balance ink sizes, not differently padded image canvases')
+        expected = set(manifest['glyphs']) - {'chcha', 'jy'} - {
+            name for name in manifest['glyphs'] if name.startswith('sign-')
+        }
+        self.navigate('tree')
+        buttons = self.page.locator('.butterfly')
+        self.assertEqual(set(buttons.evaluate_all('buttons => buttons.map(button => button.dataset.letter)')), expected)
+        for index in range(buttons.count()):
+            target = buttons.nth(index)
+            target.focus()
+            image = self.page.locator('#note-glyph img')
+            self.assertTrue(image.is_visible())
+            self.assertEqual(image.get_attribute('src'), f"assets/glyphs/{target.get_attribute('data-letter')}.png")
+            self.assertTrue(self.page.locator('#note-audio').is_disabled())
+            self.assertLessEqual(self.page.locator('#letter-note').bounding_box()['height'], 180)
+        self.page.keyboard.press('Escape')
+        self.assertTrue(self.page.locator('#letter-note').is_hidden())
+
+    def test_expanded_butterflies_have_nonoverlapping_targets(self):
+        self.page.emulate_media(reduced_motion='reduce')
+        for width in [320, 390, 701, 1050, 1440]:
+            with self.subTest(width=width):
+                self.page.set_viewport_size({'width': width, 'height': 900})
+                self.page.wait_for_function("""() => {
+                    const stage = document.querySelector('#tree-stage');
+                    return stage.clientHeight >= parseFloat(stage.style.getPropertyValue('--butterfly-height'));
+                }""")
+                self.page.wait_for_timeout(50)
+                geometry = self.page.locator('.butterfly').evaluate_all("""buttons => {
+                    const stage = document.querySelector('#tree-stage').getBoundingClientRect();
+                    const boxes = buttons.map(button => button.getBoundingClientRect());
+                    return {
+                        overlapping: boxes.some((a, i) => boxes.slice(i + 1).some(b =>
+                            a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top)),
+                        outside: boxes.some(b => b.left < stage.left || b.right > stage.right ||
+                            b.top < stage.top || b.bottom > stage.bottom),
+                        tooSmall: boxes.some(b => b.width < 44 || b.height < 44)
+                    };
+                }""")
+                self.assertEqual(geometry, {'overlapping': False, 'outside': False, 'tooSmall': False})
+        self.page.set_viewport_size({'width': 320, 'height': 900})
+        last = self.page.locator('.butterfly[data-letter="ts"]')
+        last.click()
+        self.assertEqual(self.page.locator('#letter-heading').inner_text(), 'Ts')
+
+    def test_navigation_deep_links_and_local_fonts(self):
+        for route in ['write', 'script', 'story', 'tree']:
+            self.navigate(route)
+            self.assertEqual(self.page.locator('nav [aria-current="page"]').count(), 1)
+            focused = '#latin-input' if route == 'write' else f'#{route}-view h1'
+            self.assertTrue(self.page.locator(focused).evaluate('el => el === document.activeElement'))
+        self.page.goto(BASE_URL + '/#write')
+        self.assertTrue(self.page.locator('#latin-input').evaluate('el => el === document.activeElement'))
+        self.page.goto(BASE_URL + '/#script')
+        self.assertTrue(self.page.locator('#script-view').is_visible())
+        loaded = self.page.evaluate("""async () => {
+            await document.fonts.ready;
+            return ['500 32px Cormorant', 'italic 500 32px Cormorant', '400 14px Syne']
+                .map(font => document.fonts.check(font));
+        }""")
+        self.assertEqual(loaded, [True, True, True])
+
+    def test_narrow_reflow_and_touch(self):
+        touch_context = self.browser.new_context(viewport={'width': 320, 'height': 800}, has_touch=True, is_mobile=True)
+        try:
+            page = touch_context.new_page()
+            for route in ['tree', 'write', 'script', 'story']:
+                page.goto(BASE_URL + '/#' + route)
+                page.locator(f'#{route}-view').wait_for(state='visible')
+                self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+            page.goto(BASE_URL + '/#tree')
+            overlapping = page.locator('.butterfly').evaluate_all("""buttons => {
+                const boxes = buttons.map(button => button.getBoundingClientRect());
+                return boxes.some((a, i) => boxes.slice(i + 1).some(b =>
+                    a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top));
+            }""")
+            self.assertFalse(overlapping, 'Butterfly touch targets must not overlap')
+            for index in [0, 4, 9]:
+                target = page.locator('.butterfly').nth(index)
+                tree_position = 'el => ({top: el.getBoundingClientRect().top + scrollY, left: el.getBoundingClientRect().left + scrollX})'
+                tree_before = page.locator('.tree-art').evaluate(tree_position)
+                target.tap(force=True)
+                self.assertTrue(page.locator('#letter-note').is_visible())
+                self.assertTrue(page.locator('#tree-instructions').is_visible())
+                bounds = page.locator('#letter-note').bounding_box()
+                self.assertGreaterEqual(bounds['x'], 0)
+                self.assertLessEqual(bounds['x'] + bounds['width'], 320)
+                self.assertEqual(page.locator('.tree-art').evaluate(tree_position), tree_before)
+                stage = page.locator('#tree-stage').bounding_box()
+                self.assertGreaterEqual(bounds['y'], stage['y'] + stage['height'])
+                page.locator('.close-note').tap()
+        finally:
+            touch_context.close()
+
+    def test_cached_previous_script_does_not_break_writing_page(self):
+        root = Path(__file__).resolve().parents[1]
+        requests = []
+
+        class UpgradeHandler(SimpleHTTPRequestHandler):
+            upgraded = False
+
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, directory=str(root), **kwargs)
+
+            def do_GET(self):
+                requests.append(self.path)
+                path = urlsplit(self.path).path
+                if not self.upgraded and path in ['/', '/app.js']:
+                    if path == '/':
+                        content = b'<button id="motion-toggle">Pause</button><script type="module" src="app.js"></script>'
+                    else:
+                        content = b'document.querySelector("#motion-toggle").disabled = false; document.body.dataset.legacy = "loaded";'
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'text/html' if path == '/' else 'text/javascript')
+                    self.send_header('Cache-Control', 'no-store' if path == '/' else 'public, max-age=31536000')
+                    self.send_header('Content-Length', str(len(content)))
+                    self.end_headers()
+                    self.wfile.write(content)
+                    return
+                super().do_GET()
+
+            def log_message(self, format, *args):
+                pass
+
+        server = ThreadingHTTPServer(('127.0.0.1', 0), UpgradeHandler)
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            address = f'http://127.0.0.1:{server.server_port}'
+            self.page.goto(address)
+            self.page.wait_for_function('document.body.dataset.legacy === "loaded"')
+            UpgradeHandler.upgraded = True
+            self.page.goto(address + '/?updated#write')
+            self.page.locator('#write-view').wait_for(state='visible', timeout=5000)
+            self.assertEqual(self.page.locator('body').get_attribute('data-view'), 'write')
+            self.assertEqual(requests.count('/app.js'), 1)
+            self.assertTrue(any(path.startswith('/app.js?') for path in requests))
+            self.assertTrue(any(path.startswith('/styles.css?') for path in requests))
+            self.page.locator('#latin-input').fill('Afaan Oromoo')
+            self.page.locator('[data-route="tree"]').click()
+            self.page.locator('[data-route="write"]').click()
+            self.assertEqual(self.page.locator('#latin-input').input_value(), 'Afaan Oromoo')
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join()
+
+    def test_shuffled_reveals_yield_to_interaction_and_reduced_motion(self):
+        self.page.clock.install(time=0)
+        self.page.clock.pause_at(1000)
+        self.page.reload()
+        self.page.evaluate('Math.random = () => 0.5')
+        self.page.clock.fast_forward(800)
+        sequence = []
+        for index in range(36):
+            if index:
+                self.page.clock.fast_forward(12500)
+            selected = self.page.locator('.butterfly[aria-expanded="true"]')
+            self.assertEqual(selected.count(), 1)
+            sequence.append(selected.get_attribute('data-letter'))
+            self.assertEqual(self.page.locator('#letter-note').get_attribute('data-reveal'), 'automatic')
+            self.assertTrue(self.page.locator('#letter-note').is_visible())
+            self.assertTrue(self.page.locator('#note-audio').is_visible())
+            self.assertTrue(self.page.locator('#note-glyph').is_visible())
+        self.assertEqual(len(set(sequence)), 36, 'Visit every confirmed standalone entry before repeating')
+        self.page.clock.fast_forward(12500)
+        self.assertNotEqual(self.page.locator('.butterfly[aria-expanded="true"]').get_attribute('data-letter'), sequence[-1])
+
+        first = self.page.locator('.butterfly').first
+        first.hover(force=True)
+        manual_heading = self.page.locator('#letter-heading').inner_text()
+        self.page.clock.fast_forward(20000)
+        self.assertEqual(self.page.locator('#letter-heading').inner_text(), manual_heading)
+        self.assertEqual(self.page.locator('#letter-note').get_attribute('data-reveal'), 'manual')
+        stage = self.page.locator('#tree-stage').bounding_box()
+        self.page.mouse.move(stage['x'] + stage['width'] * .5, stage['y'] + stage['height'] * .6)
+        self.page.clock.fast_forward(12500)
+        self.assertEqual(self.page.locator('#letter-note').get_attribute('data-reveal'), 'automatic')
+
+        self.page.emulate_media(reduced_motion='reduce')
+        self.page.wait_for_function("document.querySelector('#tree-stage').dataset.paused === 'true'")
+        self.page.mouse.click(10, 10)
+        self.page.clock.fast_forward(20000)
+        self.assertTrue(self.page.locator('#letter-note').is_hidden())
+        self.page.emulate_media(reduced_motion='no-preference')
+        self.page.wait_for_function("document.querySelector('#tree-stage').dataset.paused === 'false'")
+        self.page.clock.fast_forward(12500)
+        self.assertTrue(self.page.locator('#letter-note').is_visible())
+        self.navigate('write')
+        self.page.locator('#latin-input').fill('Afaan Oromoo')
+        self.page.clock.fast_forward(20000)
+        self.assertTrue(self.page.locator('#letter-note').is_hidden())
+
+        self.page.emulate_media(reduced_motion='reduce')
+        self.navigate('tree')
+        self.page.clock.fast_forward(20000)
+        self.assertTrue(self.page.locator('#letter-note').is_hidden())
+        self.assertEqual(first.evaluate('el => getComputedStyle(el).animationName'), 'none')
+        self.assertEqual(first.locator('.wing-left').evaluate('el => getComputedStyle(el).animationName'), 'none')
+
+    def test_approved_copy_and_noninteractive_invitation(self):
+        self.assertEqual(self.page.locator('.wordmark').inner_text(), 'In other words')
+        self.assertEqual(self.page.locator('.intro-copy').inner_text(), "Languages evolve as they lend and borrow. Here's an attempt to write Afaan Oromoo, an old East African language reimagined in the South Indian Malayalam script.")
+        self.assertEqual(self.page.locator('#motion-toggle').count(), 0)
+        invitation = self.page.locator('.scene-invitation')
+        self.assertEqual(invitation.inner_text(), 'chase a butterfly')
+        self.assertEqual(invitation.evaluate('el => el.tagName'), 'EM')
+        self.assertEqual(invitation.evaluate('el => getComputedStyle(el).fontStyle'), 'italic')
+        self.assertEqual(invitation.locator('a, button').count(), 0)
+        self.assertIn('The Oromoo alphabet', self.page.locator('.exhibit-bottom > a').inner_text())
+        self.assertIn('cursor-pen-v4.png', self.page.locator('body').evaluate('el => getComputedStyle(el).cursor'))
+        for selector in ['nav a', '.butterfly']:
+            self.assertEqual(self.page.locator(selector).first.evaluate('el => getComputedStyle(el).cursor'), 'pointer')
+        for route in ['tree', 'write', 'script', 'story']:
+            self.navigate(route)
+            self.assertTrue(self.page.locator('.site-footer').is_visible())
+            self.assertIn('© 2026 Ardhra Sivasankaran', self.page.locator('.site-footer').inner_text())
+        self.navigate('write')
+        self.assertNotIn('The old and the new', self.page.locator('#write-view').inner_text())
+        self.assertEqual(self.page.locator('#write-heading').evaluate('el => getComputedStyle(el).color'), 'rgb(41, 33, 46)')
+        for selector in ['label[for="latin-input"]', '#script-output-heading']:
+            self.assertEqual(self.page.locator(selector).evaluate('el => getComputedStyle(el).color'), 'rgb(166, 0, 255)')
+        self.assertEqual(self.page.locator('#latin-input').get_attribute('placeholder'), 'Start typing')
+        self.assertEqual(self.page.locator('label[for="latin-input"]').inner_text(), 'Latin script')
+        self.assertEqual(self.page.locator('#input-help').count(), 0)
+        self.assertIsNone(self.page.locator('#latin-input').get_attribute('aria-describedby'))
+        self.assertEqual(self.page.locator('#writing-status').inner_text(), '')
+        self.assertEqual(self.page.locator('#latin-input').evaluate('el => getComputedStyle(el).cursor'), 'text')
+        self.assertEqual(self.page.locator('#script-output-heading').inner_text(), 'Malayalam script')
+        self.assertEqual(self.page.locator('#script-output').inner_text(), 'എഴുതുക')
+        self.assertEqual(self.page.locator('.output-placeholder').get_attribute('lang'), 'ml')
+        self.page.locator('#latin-input').click()
+        self.assertEqual(self.page.locator('#latin-input').evaluate('el => getComputedStyle(el).outlineStyle'), 'none')
+        self.assertTrue(self.page.locator('#latin-input').evaluate('el => el === document.activeElement'))
+        self.page.keyboard.press('Shift+Tab')
+        self.assertNotEqual(self.page.locator(':focus').evaluate('el => getComputedStyle(el).outlineStyle'), 'none')
+        self.navigate('script')
+        self.assertEqual(self.page.locator('#alphabet-heading').inner_text(), 'The old and the new')
+        heading = self.page.locator('#alphabet-heading').bounding_box()
+        grid = self.page.locator('#alphabet-grid').bounding_box()
+        self.assertLessEqual(heading['y'] + heading['height'], grid['y'])
+
+    def test_copyright_is_visible_on_every_route_and_content_is_not_covered(self):
+        for width, height in [(1440, 900), (1280, 650), (390, 844), (320, 640)]:
+            self.page.set_viewport_size({'width': width, 'height': height})
+            for route in ['tree', 'write', 'script', 'story']:
+                with self.subTest(width=width, route=route):
+                    self.navigate(route)
+                    self.page.wait_for_function("parseFloat(getComputedStyle(document.body).paddingBottom) >= document.querySelector('.site-footer').getBoundingClientRect().height")
+                    footer = self.page.locator('.site-footer')
+                    self.assertEqual(footer.inner_text(), '© 2026 Ardhra Sivasankaran. This website and its contents are protected by copyright.')
+                    self.assertTrue(footer.is_visible())
+                    bounds = footer.bounding_box()
+                    self.assertGreaterEqual(bounds['y'], 0)
+                    self.assertAlmostEqual(bounds['y'] + bounds['height'], height, delta=1)
+                    self.page.evaluate("window.scrollTo({top: document.documentElement.scrollHeight, behavior: 'instant'})")
+                    main = self.page.locator('main').bounding_box()
+                    self.assertLessEqual(main['y'] + main['height'], footer.bounding_box()['y'] + 1)
+
+    def test_cursor_uses_reduced_png_at_both_pixel_ratios(self):
+        for scale in [1, 2]:
+            with self.subTest(pixel_ratio=scale):
+                context = self.browser.new_context(device_scale_factor=scale)
+                try:
+                    page = context.new_page()
+                    name = 'cursor-pen-v4.png' if scale == 1 else 'cursor-pen-v4@2x.png'
+                    with page.expect_response(lambda response: response.url.endswith(name) and response.ok):
+                        page.goto(BASE_URL)
+                        page.mouse.move(400, 200)
+                    cursor = page.evaluate("""async name => {
+                        const image = new Image(); image.src = 'assets/' + name; await image.decode();
+                        const canvas = document.createElement('canvas');
+                        canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
+                        const ctx = canvas.getContext('2d'); ctx.drawImage(image, 0, 0);
+                        const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+                        let left = canvas.width, top = canvas.height, right = -1, bottom = -1;
+                        for (let y = 0; y < canvas.height; y++) for (let x = 0; x < canvas.width; x++) {
+                            if (pixels[(y * canvas.width + x) * 4 + 3] > 0) {
+                                left = Math.min(left, x); top = Math.min(top, y);
+                                right = Math.max(right, x); bottom = Math.max(bottom, y);
+                            }
+                        }
+                        return {
+                            width: image.naturalWidth / devicePixelRatio,
+                            paintedSize: Math.min(right - left + 1, bottom - top + 1) / devicePixelRatio
+                        };
+                    }""", name)
+                    self.assertAlmostEqual(cursor['width'], 48 * .6, delta=.25)
+                    self.assertGreaterEqual(cursor['paintedSize'], 26)
+                    self.assertLessEqual(cursor['paintedSize'], 29)
+                finally:
+                    context.close()
+
+    def test_drafts_save_only_on_request_restore_and_clear(self):
+        self.navigate('write')
+        input_field = self.page.locator('#latin-input')
+        input_field.fill('Afaan Oromoo')
+        self.assertIsNone(self.page.evaluate("localStorage.getItem('in-other-words:draft')"))
+        self.page.locator('#save-draft').click()
+        self.assertEqual(self.page.locator('#draft-status').inner_text(), 'Saved in this browser.')
+        input_field.fill('Unsaved words')
+        self.page.reload()
+        self.assertEqual(input_field.input_value(), 'Afaan Oromoo')
+        self.assertEqual(self.page.locator('#draft-status').inner_text(), 'Saved draft restored.')
+        self.assertTrue(self.page.locator('#save-draft').is_disabled())
+        input_field.fill('')
+        self.assertTrue(self.page.locator('#clear-input').is_enabled())
+        self.page.locator('#clear-input').click()
+        self.assertIsNone(self.page.evaluate("localStorage.getItem('in-other-words:draft')"))
+        self.page.reload()
+        self.assertEqual(input_field.input_value(), '')
+        self.assertTrue(self.page.locator('#clear-input').is_disabled())
+        self.assertTrue(self.page.locator('#save-draft').is_disabled())
+
+    def test_draft_storage_failures_do_not_claim_success_or_lose_input(self):
+        self.navigate('write')
+        self.page.locator('#latin-input').fill('Afaan Oromoo')
+        self.page.evaluate("() => { Storage.prototype.setItem = () => { throw new DOMException('Full', 'QuotaExceededError'); }; }")
+        self.page.locator('#save-draft').click()
+        self.assertIn('Could not save', self.page.locator('#draft-error').inner_text())
+        self.assertEqual(self.page.locator('#draft-status').inner_text(), '')
+        self.assertEqual(self.page.locator('#latin-input').input_value(), 'Afaan Oromoo')
+        self.page.add_init_script("Object.defineProperty(window, 'localStorage', {get() { throw new DOMException('Blocked', 'SecurityError'); }});")
+        self.page.reload()
+        self.assertIn('Could not open', self.page.locator('#draft-error').inner_text())
+        self.page.locator('#latin-input').fill('Still editable')
+        self.assertEqual(self.page.locator('#latin-input').input_value(), 'Still editable')
+        self.assertTrue(self.page.locator('#clear-input').is_enabled())
+        self.page.locator('#clear-input').click()
+        self.assertEqual(self.page.locator('#latin-input').input_value(), '')
+        self.assertIn('Could not remove', self.page.locator('#draft-error').inner_text())
+
+    def test_automatic_cards_use_ten_to_fifteen_second_intervals(self):
+        self.page.clock.install(time=0)
+        self.page.clock.pause_at(1000)
+        for random_value, interval in [(0, 10000), (0.5, 12500), (0.999999, 15000)]:
+            with self.subTest(interval=interval):
+                self.page.reload()
+                self.page.evaluate(f'Math.random = () => {random_value}')
+                self.page.clock.fast_forward(800)
+                selected = self.page.locator('.butterfly[aria-expanded="true"]')
+                first_letter = selected.get_attribute('data-letter')
+                self.assertTrue(self.page.locator('#note-audio').is_visible())
+                self.page.clock.fast_forward(interval - 1)
+                self.assertEqual(selected.get_attribute('data-letter'), first_letter)
+                self.page.clock.fast_forward(1)
+                self.assertNotEqual(selected.get_attribute('data-letter'), first_letter)
+                self.assertEqual(selected.count(), 1)
+                self.assertTrue(self.page.locator('#note-audio').is_visible())
+
+    def test_flight_wing_flutter_and_readable_supporting_text(self):
+        first = self.page.locator('.butterfly').first
+        transform = 'el => getComputedStyle(el).transform'
+        flight_before = first.evaluate(transform)
+        wing_before = first.locator('.wing-left').evaluate(transform)
+        self.page.wait_for_timeout(150)
+        self.assertNotEqual(first.evaluate(transform), flight_before)
+        self.assertNotEqual(first.locator('.wing-left').evaluate(transform), wing_before)
+        duration = 'el => parseFloat(getComputedStyle(el).animationDuration)'
+        self.assertAlmostEqual(first.evaluate(duration) * .7, 9, places=4)
+        self.assertAlmostEqual(first.locator('.wing-left').evaluate(duration) * .7, .36, places=4)
+        self.assertAlmostEqual(first.locator('svg').evaluate(duration) * .7, 1.7, places=4)
+        self.assertGreaterEqual(first.bounding_box()['width'], 44)
+        visual_width = first.locator('svg').evaluate('el => parseFloat(getComputedStyle(el).width)')
+        self.assertLess(visual_width, first.bounding_box()['width'])
+        samples = {
+            'tree': ['nav a', '.intro-copy', '.work-in-progress', '.letter-idle span'],
+            'write': ['#writing-status', '.field-heading label'],
+            'script': ['.letter-kind', '.audio-state'],
+            'story': ['.book-note'],
+        }
+        for route, selectors in samples.items():
+            self.navigate(route)
+            for selector in selectors:
+                sizes = self.page.locator(f'#{route}-view {selector}' if selector != 'nav a' else selector).evaluate_all(
+                    'elements => elements.map(el => parseFloat(getComputedStyle(el).fontSize))'
+                )
+                self.assertTrue(sizes and min(sizes) >= 13, f'{route}: {selector} should be readable')
+
+    def test_automated_accessibility(self):
+        axe_path = os.environ.get('AXE_SCRIPT_PATH')
+        self.assertTrue(axe_path and Path(axe_path).is_file(), 'Set AXE_SCRIPT_PATH to axe-core 4.10.3 axe.min.js')
+        for width in [1440, 320]:
+            self.page.set_viewport_size({'width': width, 'height': 1000})
+            for route in ['tree', 'write', 'script', 'story']:
+                self.navigate(route)
+                self.page.add_script_tag(path=axe_path)
+                result = self.page.evaluate("""async () => {
+                    await document.fonts.ready;
+                    return axe.run(document, {runOnly: {type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']}});
+                }""")
+                issues = [{'id': issue['id'], 'nodes': [node['target'] for node in issue['nodes']]} for issue in result['violations']]
+                self.assertEqual(issues, [], f'{route} at {width}px: {json.dumps(issues)}')
+                if route == 'tree':
+                    self.page.locator('.butterfly').first.focus()
+                    opened = self.page.evaluate("""async () => axe.run(document, {
+                        runOnly: {type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']}
+                    })""")
+                    self.assertEqual([issue['id'] for issue in opened['violations']], [])
+
+
+if __name__ == '__main__':
+    unittest.main(verbosity=2)

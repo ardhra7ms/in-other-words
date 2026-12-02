@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="description" content="Languages evolve as they lend and borrow. Here's an attempt to write Afaan Oromoo, an old East African language reimagined in the South Indian Malayalam script.">
+  <title>In Other Words</title>
+  <link rel="icon" href="assets/nib.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css?v=cdbb6bd204e7">
+  <script type="module" src="app.js?v=f89dc83cd127"></script>
+</head>
+<body data-view="tree">
+  <a class="skip-link" href="#main">Skip to the exhibit</a>
+  <header class="site-header">
+    <a class="wordmark" href="#tree">In other words</a>
+    <nav aria-label="Explore In Other Words">
+      <a href="#tree" data-route="tree" aria-current="page">The tree</a>
+      <a href="#write" data-route="write">Write your own</a>
+      <a href="#script" data-route="script">The script</a>
+      <a href="#story" data-route="story">Behind the letters</a>
+    </nav>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <section id="tree-view" class="view tree-view" aria-labelledby="tree-heading">
+      <div class="tree-exhibit" id="tree-exhibit">
+        <div class="exhibit-copy">
+          <div class="exhibit-intro">
+            <h1 id="tree-heading" tabindex="-1">In other<br><em>words.</em></h1>
+            <p class="intro-copy">Languages evolve as they lend and borrow. Here's an attempt to write Afaan Oromoo, an old East African language reimagined in the South Indian Malayalam script.</p>
+          </div>
+          <div class="letter-note-slot">
+            <section id="letter-note" class="letter-note" aria-labelledby="letter-heading" hidden>
+              <div class="letter-note-top"><button type="button" class="close-note" aria-label="Close letter details">&times;</button></div>
+              <h2 id="letter-heading" lang="om"></h2>
+              <div id="note-glyph" class="note-glyph"></div>
+              <div class="audio-row"><button id="note-audio" class="audio-button" type="button" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zM17 8q5 4 0 8M19 4q9 8 0 16"/></svg><span>Pronunciation</span></button><span id="note-audio-state" class="audio-state">Recording to come</span></div>
+              <p id="note-audio-error" class="error-message" role="alert"></p>
+            </section>
+            <p class="letter-idle" id="tree-instructions">Afaan Oromoo in Malayalam<span>Hover over or select a butterfly to see its letter.</span></p>
+          </div>
+        </div>
+        <div class="tree-stage" id="tree-stage">
+          <img class="tree-art" src="assets/tree.png" alt="A hand-drawn tree with curling lime-green branches and violet details." width="877" height="849">
+          <div id="butterflies" class="butterfly-field" role="group" aria-label="Discover the handwritten letters" aria-describedby="tree-instructions"></div>
+        </div>
+      </div>
+      <div class="exhibit-bottom">
+        <a href="#script">The Oromoo alphabet <span aria-hidden="true">&#8599;</span></a>
+        <em class="scene-invitation">chase a butterfly</em>
+      </div>
+      <p class="work-in-progress">Pronunciation recordings to come.</p>
+    </section>
+
+    <section id="write-view" class="view inner-view" aria-labelledby="write-heading" hidden>
+      <header class="page-intro">
+        <h1 id="write-heading" tabindex="-1">Write your <em>own.</em></h1>
+        <p>Type Afaan Oromoo in Latin letters to watch it take a new form in Malayalam.</p>
+      </header>
+      <div class="writing-generator">
+        <div class="writing-desk">
+          <div class="writing-side">
+            <div class="field-heading"><label for="latin-input">Latin script</label><div class="writing-actions"><button id="save-draft" type="button" class="text-action" disabled>Save</button><button id="clear-input" type="button" class="text-action" disabled>Clear</button></div></div>
+            <textarea id="latin-input" lang="om" spellcheck="false" maxlength="2000" placeholder="Start typing"></textarea>
+            <p id="draft-status" class="field-note" role="status"></p>
+            <p id="draft-error" class="error-message" role="alert"></p>
+          </div>
+          <div class="writing-side output-side">
+            <div class="field-heading"><h2 id="script-output-heading">Malayalam script</h2><button id="print-writing" type="button" class="text-action" disabled>Print</button></div>
+            <section id="script-output" class="script-output" aria-labelledby="script-output-heading"></section>
+            <p id="writing-status" class="field-note" role="status"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="script-view" class="view inner-view script-view" aria-labelledby="script-heading" hidden>
+      <header class="page-intro script-intro">
+        <div><h1 id="script-heading" tabindex="-1">The Oromoo <em>alphabet</em></h1><p>Afaan Oromoo in Latin letters, alongside its new handwritten forms. See the letters here, then <a href="#write">write something of your own</a>.</p></div>
+        <button id="print-script" type="button" class="outlined-action">Print the script <span aria-hidden="true">&#8599;</span></button>
+      </header>
+      <h2 id="alphabet-heading" class="alphabet-heading">The old and the new</h2>
+      <div id="alphabet-grid" class="alphabet-grid"></div>
+      <section class="letter-section" aria-labelledby="doubtful-heading">
+        <h2 id="doubtful-heading">Doubtful entries</h2>
+        <div id="doubtful-grid" class="alphabet-grid"></div>
+      </section>
+      <section class="letter-section" aria-labelledby="vowels-heading">
+        <h2 id="vowels-heading">Vowels</h2>
+        <div id="vowels-grid" class="alphabet-grid"></div>
+      </section>
+      <section class="variants-section" aria-labelledby="variants-heading">
+        <h2 id="variants-heading">Vowel symbols</h2>
+        <div id="variants-grid" class="alphabet-grid variants-grid"></div>
+      </section>
+    </section>
+
+    <section id="story-view" class="view story-view" aria-labelledby="story-heading" hidden>
+      <article class="paper">
+        <h1 id="story-heading" tabindex="-1">In other words,<br><em>a beginning.</em></h1>
+        <div class="story-copy">
+          <p class="story-lead">A personal experiment in giving Afaan Oromoo another handwritten form, rooted in Malayalam letterforms.</p>
+          <p>This space brings together a redesigned handwritten script, a tree, and small encounters with letters. The script is an experiment to explore, not a replacement for Qubee.</p>
+          <p class="story-pending">The story of the friendship behind it, the creator's words, and collaboration credits will be added here.</p>
+          <p class="book-note">The name <cite>In Other Words</cite> is inspired by Jhumpa Lahiri's book of the same name.</p>
+        </div>
+      </article>
+    </section>
+  </main>
+  <footer class="site-footer"><p>&copy; 2026 Ardhra Sivasankaran. This website and its contents are protected by copyright.</p></footer>
+  <noscript><p class="noscript-note">The butterfly interactions and letter reference need JavaScript. Enable it to explore the exhibit.</p></noscript>
+</body>
+</html>
