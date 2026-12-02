@@ -302,13 +302,6 @@ window.addEventListener('resize', positionLetterNote);
 new ResizeObserver(positionLetterNote).observe(note);
 document.fonts.ready.then(positionLetterNote);
 
-const footer = $('.site-footer');
-function reserveFooterSpace() {
-  document.documentElement.style.setProperty('--footer-height', `${Math.ceil(footer.getBoundingClientRect().height)}px`);
-}
-new ResizeObserver(reserveFooterSpace).observe(footer);
-reserveFooterSpace();
-
 function updateMotion() {
   stage.dataset.paused = `${motionPreference.matches}`;
   scheduleReveal();

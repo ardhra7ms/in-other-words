@@ -202,39 +202,46 @@ class ExhibitTests(unittest.TestCase):
                     }""")
                     self.assertTrue(all(geometry.values()), geometry)
 
-    def test_story_fabric_frames_the_paper_without_covering_text(self):
+    def test_story_pieces_frame_the_paper_in_opposite_orders(self):
         tree_background = self.page.locator('body').evaluate('el => getComputedStyle(el).backgroundColor')
         self.navigate('story')
-        self.assertEqual(self.page.locator('.story-fabric').get_attribute('aria-hidden'), 'true')
-        for width in [1440, 1024, 768, 390, 320]:
+        self.assertEqual(self.page.locator('.story-arrangement').get_attribute('aria-hidden'), 'true')
+        for width in [1440, 1920, 1024, 768, 390, 320]:
             with self.subTest(width=width):
                 self.page.set_viewport_size({'width': width, 'height': 1000})
                 self.page.evaluate('() => document.fonts.ready')
-                layout = self.page.locator('.story-fabric').evaluate('''fabric => {
+                layout = self.page.locator('.story-arrangement').evaluate('''art => {
                     const paper = document.querySelector('.paper');
                     const p = paper.getBoundingClientRect();
-                    const f = fabric.getBoundingClientRect();
-                    const tiles = [...fabric.children];
-                    const boxes = tiles.map(tile => tile.getBoundingClientRect());
+                    const tiles = [...art.children];
+                    const [tl, bl, tr, br] = tiles.map(tile => tile.getBoundingClientRect());
+                    const near = (a,b) => Math.abs(a-b) < 1;
                     return {
-                        framesBothSides: f.left < p.left && f.right > p.right,
-                        continuesBehindPaper: boxes.every((b, i) => i % 2 === 0
-                            ? b.left < p.left && b.right > p.left
-                            : b.left < p.right && b.right > p.right),
-                        fourRows: new Set(boxes.map(b => Math.round(b.top))).size === 4,
-                        behindText: Number(getComputedStyle(paper).zIndex) > Number(getComputedStyle(fabric).zIndex),
-                        ignoresPointer: getComputedStyle(fabric).pointerEvents === 'none',
+                        framesBothSides: near(tl.right,p.left) && near(bl.right,p.left)
+                            && near(tr.left,p.right) && near(br.left,p.right),
+                        oppositeOrders: tl.height > bl.height && tr.height < br.height,
+                        matchingSizes: near(tl.width,br.width) && near(tl.height,br.height)
+                            && near(bl.width,tr.width) && near(bl.height,tr.height),
+                        flippedPositions: near(tr.top,p.top+p.bottom-bl.bottom)
+                            && near(tr.bottom,p.top+p.bottom-bl.top)
+                            && near(br.top,p.top+p.bottom-tl.bottom)
+                            && near(br.bottom,p.top+p.bottom-tl.top),
+                        matchingGaps: bl.top > tl.bottom && br.top > tr.bottom
+                            && near(bl.top-tl.bottom,br.top-tr.bottom),
+                        insideHeight: [tl,bl,tr,br].every(b => b.top >= p.top-1 && b.bottom <= p.bottom+1),
+                        behindText: Number(getComputedStyle(paper).zIndex) > Number(getComputedStyle(art).zIndex),
+                        ignoresPointer: getComputedStyle(art).pointerEvents === 'none',
                         fitsScreen: document.documentElement.scrollWidth <= innerWidth,
                         backgrounds: tiles.map(tile => getComputedStyle(tile).backgroundColor)
                     };
                 }''')
                 backgrounds = layout.pop('backgrounds')
-                self.assertEqual(backgrounds, [tree_background] * 8)
+                self.assertEqual(backgrounds, [tree_background] * 4)
                 self.assertTrue(all(layout.values()), layout)
         self.page.emulate_media(forced_colors='active')
-        self.assertFalse(self.page.locator('.story-fabric').is_visible())
+        self.assertFalse(self.page.locator('.story-arrangement').is_visible())
         self.page.emulate_media(forced_colors='none', media='print')
-        self.assertFalse(self.page.locator('.story-fabric').is_visible())
+        self.assertFalse(self.page.locator('.story-arrangement').is_visible())
 
     def test_expanded_butterflies_have_nonoverlapping_targets(self):
         self.page.emulate_media(reduced_motion='reduce')
@@ -420,6 +427,7 @@ class ExhibitTests(unittest.TestCase):
 
     def test_approved_copy_and_noninteractive_invitation(self):
         self.assertEqual(self.page.locator('.wordmark').inner_text(), 'In other words')
+        self.assertEqual(' '.join(self.page.locator('#tree-heading').inner_text().split()), 'In other words')
         self.assertEqual(self.page.locator('.intro-copy').inner_text(), "Languages evolve as they lend and borrow. Here's an attempt to write Afaan Oromoo, an old East African language reimagined in the South Indian Malayalam script.")
         self.assertEqual(self.page.locator('#motion-toggle').count(), 0)
         invitation = self.page.locator('.scene-invitation')
@@ -460,22 +468,29 @@ class ExhibitTests(unittest.TestCase):
         grid = self.page.locator('#alphabet-grid').bounding_box()
         self.assertLessEqual(heading['y'] + heading['height'], grid['y'])
 
-    def test_copyright_is_visible_on_every_route_and_content_is_not_covered(self):
+    def test_copyright_follows_content_and_scrolls_on_every_route(self):
         for width, height in [(1440, 900), (1280, 650), (390, 844), (320, 640)]:
             self.page.set_viewport_size({'width': width, 'height': height})
             for route in ['tree', 'write', 'script', 'story']:
                 with self.subTest(width=width, route=route):
                     self.navigate(route)
-                    self.page.wait_for_function("parseFloat(getComputedStyle(document.body).paddingBottom) >= document.querySelector('.site-footer').getBoundingClientRect().height")
+                    self.page.evaluate("window.scrollTo({top: 0, behavior: 'instant'})")
                     footer = self.page.locator('.site-footer')
                     self.assertEqual(footer.inner_text(), '© 2026 Ardhra Sivasankaran. This website and its contents are protected by copyright.')
                     self.assertTrue(footer.is_visible())
-                    bounds = footer.bounding_box()
-                    self.assertGreaterEqual(bounds['y'], 0)
-                    self.assertAlmostEqual(bounds['y'] + bounds['height'], height, delta=1)
+                    self.assertEqual(footer.evaluate('el => getComputedStyle(el).position'), 'static')
+                    self.assertLess(float(footer.evaluate('el => parseFloat(getComputedStyle(el).fontSize)')), 16)
+                    before = footer.bounding_box()
+                    if route == 'script':
+                        self.assertGreaterEqual(before['y'], height)
                     self.page.evaluate("window.scrollTo({top: document.documentElement.scrollHeight, behavior: 'instant'})")
                     main = self.page.locator('main').bounding_box()
-                    self.assertLessEqual(main['y'] + main['height'], footer.bounding_box()['y'] + 1)
+                    after = footer.bounding_box()
+                    scroll_y = self.page.evaluate('window.scrollY')
+                    self.assertAlmostEqual(before['y'] - after['y'], scroll_y, delta=1)
+                    self.assertGreaterEqual(after['y'], 0)
+                    self.assertLessEqual(after['y'] + after['height'], height + 1)
+                    self.assertLessEqual(main['y'] + main['height'], after['y'] + 1)
 
     def test_cursor_uses_reduced_png_at_both_pixel_ratios(self):
         for scale in [1, 2]:
