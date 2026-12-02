@@ -202,6 +202,40 @@ class ExhibitTests(unittest.TestCase):
                     }""")
                     self.assertTrue(all(geometry.values()), geometry)
 
+    def test_story_fabric_frames_the_paper_without_covering_text(self):
+        tree_background = self.page.locator('body').evaluate('el => getComputedStyle(el).backgroundColor')
+        self.navigate('story')
+        self.assertEqual(self.page.locator('.story-fabric').get_attribute('aria-hidden'), 'true')
+        for width in [1440, 1024, 768, 390, 320]:
+            with self.subTest(width=width):
+                self.page.set_viewport_size({'width': width, 'height': 1000})
+                self.page.evaluate('() => document.fonts.ready')
+                layout = self.page.locator('.story-fabric').evaluate('''fabric => {
+                    const paper = document.querySelector('.paper');
+                    const p = paper.getBoundingClientRect();
+                    const f = fabric.getBoundingClientRect();
+                    const tiles = [...fabric.children];
+                    const boxes = tiles.map(tile => tile.getBoundingClientRect());
+                    return {
+                        framesBothSides: f.left < p.left && f.right > p.right,
+                        continuesBehindPaper: boxes.every((b, i) => i % 2 === 0
+                            ? b.left < p.left && b.right > p.left
+                            : b.left < p.right && b.right > p.right),
+                        fourRows: new Set(boxes.map(b => Math.round(b.top))).size === 4,
+                        behindText: Number(getComputedStyle(paper).zIndex) > Number(getComputedStyle(fabric).zIndex),
+                        ignoresPointer: getComputedStyle(fabric).pointerEvents === 'none',
+                        fitsScreen: document.documentElement.scrollWidth <= innerWidth,
+                        backgrounds: tiles.map(tile => getComputedStyle(tile).backgroundColor)
+                    };
+                }''')
+                backgrounds = layout.pop('backgrounds')
+                self.assertEqual(backgrounds, [tree_background] * 8)
+                self.assertTrue(all(layout.values()), layout)
+        self.page.emulate_media(forced_colors='active')
+        self.assertFalse(self.page.locator('.story-fabric').is_visible())
+        self.page.emulate_media(forced_colors='none', media='print')
+        self.assertFalse(self.page.locator('.story-fabric').is_visible())
+
     def test_expanded_butterflies_have_nonoverlapping_targets(self):
         self.page.emulate_media(reduced_motion='reduce')
         for width in [320, 390, 701, 1050, 1440]:

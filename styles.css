@@ -2,12 +2,12 @@
 @font-face { font-family: Cormorant; src: url('assets/fonts/cormorant-italic.woff2') format('woff2'); font-weight: 400 600; font-style: italic; font-display: swap; }
 @font-face { font-family: Syne; src: url('assets/fonts/syne.woff2') format('woff2'); font-weight: 400 700; font-style: normal; font-display: swap; }
 
-:root { --ink: #29212e; --muted: #6b616e; --violet: #a600ff; --lime: #adff00; --line: #ded8e1; --paper: #faf6eb; --surface: #fff; --footer-height: 80px; --serif: Cormorant, Georgia, serif; --sans: Syne, sans-serif; }
+:root { --ink: #29212e; --muted: #6b616e; --violet: #a600ff; --lime: #adff00; --line: #ded8e1; --paper: #faf6eb; --surface: #fff; --tree-ground: #2b2725; --footer-height: 80px; --serif: Cormorant, Georgia, serif; --sans: Syne, sans-serif; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { scroll-behavior: smooth; scrollbar-gutter: stable; scroll-padding-bottom: calc(var(--footer-height) + 16px); }
 body { margin: 0; padding-bottom: var(--footer-height); color: var(--ink); background: var(--surface); font: 400 16px/1.65 var(--sans); }
-body[data-view='tree'] { --ink: #f4eee8; --muted: #c3b6ad; --line: #5b514b; --surface: #2b2725; }
+body[data-view='tree'] { --ink: #f4eee8; --muted: #c3b6ad; --line: #5b514b; --surface: var(--tree-ground); }
 button, textarea { font: inherit; }
 button, a { -webkit-tap-highlight-color: transparent; }
 button { color: inherit; border-radius: 0; }
@@ -127,8 +127,17 @@ textarea:focus { outline: none; }
 .source-note { max-width: 85ch; font-size: 14px; color: var(--muted); margin-top: 30px; }
 .source-note summary { display: list-item; padding: 12px 0; min-height: 44px; color: var(--ink); }
 .source-note p { line-height: 1.9; margin-bottom: 0; }
-.story-view { padding: 36px 5vw 60px; }
-.paper { max-width: 850px; margin: auto; padding: clamp(32px, 7vw, 95px); background-color: var(--paper); background-image: url('assets/paper.svg'); background-size: 680px 680px; box-shadow: 0 1px 3px #29212e12, 0 16px 48px #29212e08; }
+.story-view { position: relative; isolation: isolate; max-width: 1600px; margin: auto; padding: 36px 5vw 60px; }
+.story-fabric { position: absolute; z-index: 0; inset: 60px 5vw 84px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(4, minmax(0, 1fr)); gap: 12px; pointer-events: none; }
+.story-fabric span { background: var(--tree-ground) url('assets/tree.png') repeat-y left -180px top -60px / 600px auto; }
+.story-fabric span:nth-child(even) { background-position: right -140px top -220px; }
+.story-fabric span:nth-child(3) { background-position: left -95px top -215px; }
+.story-fabric span:nth-child(4) { background-position: right -80px top -40px; }
+.story-fabric span:nth-child(5) { background-position: left -200px top -350px; }
+.story-fabric span:nth-child(6) { background-position: right -220px top -260px; }
+.story-fabric span:nth-child(7) { background-position: left -130px top -110px; }
+.story-fabric span:nth-child(8) { background-position: right -110px top -350px; }
+.paper { position: relative; z-index: 1; max-width: min(850px, calc(100% - 80px)); margin: auto; padding: clamp(32px, 7vw, 95px); background-color: var(--paper); background-image: url('assets/paper.svg'); background-size: 680px 680px; box-shadow: 0 1px 3px #29212e12, 0 16px 48px #29212e08; }
 .paper h1 { font-size: clamp(50px, 6vw, 78px); }
 .story-copy { max-width: 62ch; font: 500 22px/1.6 var(--serif); }
 .story-copy p { margin: 28px 0; }
@@ -205,7 +214,9 @@ textarea:focus { outline: none; }
   .tile-glyph { height: 96px; }
   .letter-tile .audio-button { font-size: 14px; gap: 6px; }
   .variants-section > h2 { font-size: 34px; }
-  .paper { padding: 32px 22px; }
+  .story-view { padding: 30px 28px 44px; }
+  .story-fabric { inset: 46px 4px 60px; gap: 8px; }
+  .paper { max-width: none; padding: 32px 22px; }
   .story-copy { font-size: 21px; }
   .story-copy .story-lead { font-size: 26px; }
 }
@@ -223,6 +234,7 @@ textarea:focus { outline: none; }
   .butterfly .wing, .butterfly .wing-accent, .butterfly .body-line, .butterfly .antennae { stroke: ButtonText; }
   .butterfly-head { fill: ButtonText; }
   .tree-art { forced-color-adjust: none; }
+  .story-fabric { display: none; }
   .letter-note, .paper { background: Canvas; box-shadow: none; }
   .letter-note, .letter-tile, .pending-token { border-color: CanvasText; }
   nav a[aria-current='page'] { text-decoration: underline; }
