@@ -116,7 +116,7 @@ class ExhibitTests(unittest.TestCase):
         self.assertTrue(self.page.locator('#alphabet-grid').is_visible())
         self.assertTrue(self.page.locator('#variants-grid').is_visible())
         self.assertTrue(self.page.locator('.site-footer').is_visible())
-        self.assertIn('This website and its contents are protected by copyright.', self.page.locator('.site-footer').inner_text())
+        self.assertIn('No copying or AI training.', self.page.locator('.site-footer').inner_text())
 
     def test_writing_preserves_input_without_fabricated_conversion(self):
         self.navigate('write')
@@ -552,18 +552,31 @@ class ExhibitTests(unittest.TestCase):
         self.navigate('write')
         self.assertEqual(self.page.locator('#latin-input').evaluate("el => getComputedStyle(el, '::selection').backgroundColor"), 'rgb(173, 255, 0)')
 
-    def test_tree_copyright_is_anchored_to_alphabet_link(self):
+    def test_selected_landing_type_spacing_and_lowered_left_content(self):
+        for width, height in [(1440, 900), (1512, 800), (1512, 982)]:
+            with self.subTest(width=width, height=height):
+                self.page.set_viewport_size({'width': width, 'height': height})
+                self.page.evaluate('document.fonts.ready')
+                heading = self.page.locator('#tree-heading')
+                self.assertAlmostEqual(float(heading.evaluate('el => parseFloat(getComputedStyle(el).fontSize)')), 96 * .85, delta=.01)
+                for selector, property, expected in [('#tree-heading', 'marginBottom', 22 * 1.2), ('.exhibit-subtitle', 'marginBottom', 16 * 1.2), ('.exhibit-bottom', 'marginTop', 24 * 1.2), ('.exhibit-subtitle', 'fontSize', 22), ('.intro-copy', 'fontSize', 15)]:
+                    self.assertAlmostEqual(float(self.page.locator(selector).evaluate('(el, key) => parseFloat(getComputedStyle(el)[key])', property)), expected, delta=.01)
+                self.assertGreaterEqual(heading.bounding_box()['y'], height * .43 - 1)
+                self.assertEqual(self.page.locator('.exhibit-intro .exhibit-bottom > a').count(), 1)
+                self.page.wait_for_function('document.documentElement.scrollHeight <= innerHeight')
+
+    def test_tree_copyright_is_centered_below_content(self):
         for width, height in [(2000, 1200), (1440, 1000), (1000, 900), (390, 844), (320, 640)]:
             with self.subTest(width=width):
                 self.page.set_viewport_size({'width': width, 'height': height})
                 self.page.evaluate('document.fonts.ready')
                 self.page.wait_for_function('document.documentElement.scrollWidth <= innerWidth')
-                link = self.page.locator('.exhibit-bottom > a')
                 footer = self.page.locator('.site-footer p')
                 footer_bounds = footer.bounding_box()
-                link_bounds = link.bounding_box()
-                self.assertAlmostEqual(footer_bounds['x'], link_bounds['x'], delta=1)
-                self.assertLessEqual(footer_bounds['y'] - link_bounds['y'] - link_bounds['height'], 24)
+                tree = self.page.locator('.tree-stage').bounding_box()
+                self.assertGreaterEqual(footer_bounds['y'], tree['y'] + tree['height'])
+                self.assertEqual(footer.evaluate('el => getComputedStyle(el).textAlign'), 'center')
+                self.assertAlmostEqual(footer_bounds['x'] + footer_bounds['width'] / 2, self.page.evaluate('document.documentElement.clientWidth') / 2, delta=1)
                 self.assertEqual(footer.evaluate('el => getComputedStyle(el).fontSize'), '13px')
                 self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'), width)
 
@@ -575,7 +588,7 @@ class ExhibitTests(unittest.TestCase):
                     self.navigate(route)
                     self.page.evaluate("window.scrollTo({top: 0, behavior: 'instant'})")
                     footer = self.page.locator('.site-footer')
-                    self.assertEqual(footer.inner_text(), '© 2026 Ardhra Sivasankaran. This website and its contents are protected by copyright.')
+                    self.assertEqual(footer.inner_text(), '© 2026 Ardhra Sivasankaran. Handcrafted site; hand-drawn script and artwork. No copying or AI training.')
                     self.assertTrue(footer.is_visible())
                     self.assertEqual(footer.evaluate('el => getComputedStyle(el).position'), 'static')
                     self.assertLess(float(footer.evaluate('el => parseFloat(getComputedStyle(el).fontSize)')), 16)
