@@ -319,6 +319,69 @@ class ExhibitTests(unittest.TestCase):
         finally:
             touch_context.close()
 
+    def test_typing_guide_is_plain_alphabetical_latin_reference(self):
+        self.navigate('write')
+        self.page.locator('#open-typing-guide').click()
+        self.assertEqual(self.page.locator('.typing-guide-letters kbd').all_text_contents(), ['a', 'b', 'c', 'ch', 'd', 'dh', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'ny', 'o', 'p', 'ph', 'q', 'r', 's', 'sh', 't', 'ts', 'u', 'v', 'w', 'x', 'y', 'z'])
+        self.assertEqual(self.page.locator('.typing-guide-vowels kbd').all_text_contents(), ['a', 'aa', 'e', 'ee', 'i', 'ii', 'o', 'oo', 'u', 'uu'])
+        self.assertEqual(self.page.locator('.typing-guide-patterns kbd').all_text_contents(), ['b', 'ba', 'bi', 'bii', 'bba'])
+        guide = self.page.locator('#typing-guide')
+        self.assertFalse(guide.evaluate(r'el => /[\u0d00-\u0d7f]/u.test(el.textContent)'))
+        for phrase in ['Dashed', 'review', 'pending', 'needs a form', 'Needs a decision']:
+            self.assertNotIn(phrase.lower(), guide.inner_text().lower())
+        self.assertEqual(self.page.locator('#write-view .example-strip').count(), 0)
+        self.assertTrue(self.page.locator('kbd').evaluate_all("keys => keys.every(key => getComputedStyle(key).borderStyle === 'solid')"))
+        self.assertFalse(guide.evaluate("el => el.matches(':modal')"))
+        self.assertTrue(self.page.locator('.close-typing-guide').evaluate('el => el === document.activeElement'))
+        bounds = self.page.locator('#script-output').bounding_box()
+        self.assertLessEqual(bounds['x'] + bounds['width'], guide.bounding_box()['x'])
+        self.page.locator('#latin-input').fill('ba bi bii')
+        self.page.keyboard.press('Escape')
+        self.assertTrue(self.page.locator('#latin-input').evaluate('el => el === document.activeElement'))
+        self.assertEqual(self.page.locator('#latin-input').input_value(), 'ba bi bii')
+
+    def test_typing_guide_modal_reflow_resize_and_route_cleanup(self):
+        self.navigate('write')
+        opener = self.page.locator('#open-typing-guide')
+        opener.click()
+        for width in [320, 390, 1200, 768, 1440]:
+            self.page.set_viewport_size({'width': width, 'height': 700})
+            self.page.wait_for_function("document.body.dataset.typingGuideMode === (innerWidth < 1200 ? 'modal' : 'docked')")
+            self.assertEqual(self.page.locator('#typing-guide').evaluate("el => el.matches(':modal')"), width < 1200)
+            self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+            self.assertTrue(self.page.locator('.typing-guide-content').evaluate('el => el.scrollWidth <= el.clientWidth'))
+            self.assertTrue(self.page.locator('kbd').evaluate_all('keys => keys.every(key => parseFloat(getComputedStyle(key).fontSize) >= 20)'))
+        self.page.set_viewport_size({'width': 320, 'height': 700})
+        self.page.wait_for_function("document.querySelector('#typing-guide').matches(':modal')")
+        self.page.locator('#latin-input').evaluate('el => el.focus()')
+        self.assertTrue(self.page.evaluate("document.querySelector('#typing-guide').contains(document.activeElement)"))
+        self.page.locator('.typing-guide-content').focus()
+        self.page.keyboard.press('End')
+        self.page.wait_for_function("document.querySelector('.typing-guide-content').scrollTop > 0")
+        self.page.keyboard.press('Escape')
+        self.page.wait_for_function("!document.body.dataset.typingGuideMode")
+        self.assertEqual(opener.get_attribute('aria-expanded'), 'false')
+        self.assertTrue(opener.evaluate('el => el === document.activeElement'))
+        opener.click()
+        self.page.evaluate("location.hash = 'script'")
+        self.page.locator('#script-view').wait_for(state='visible')
+        self.assertTrue(self.page.locator('#typing-guide').is_hidden())
+        self.assertIsNone(self.page.locator('body').get_attribute('data-typing-guide-mode'))
+
+    def test_typing_guide_accessibility_and_print(self):
+        self.navigate('write')
+        self.page.locator('#open-typing-guide').click()
+        for width in [1440, 320]:
+            self.page.set_viewport_size({'width': width, 'height': 1000})
+            self.page.wait_for_function("document.body.dataset.typingGuideMode === (innerWidth < 1200 ? 'modal' : 'docked')")
+            self.page.add_script_tag(path=os.environ['AXE_SCRIPT_PATH'])
+            issues = self.page.evaluate("async () => (await axe.run(document, {runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa','wcag22aa']}})).violations.map(issue => ({id:issue.id,nodes:issue.nodes.map(node=>node.target)}))")
+            self.assertEqual(issues, [])
+        self.page.emulate_media(media='print')
+        self.assertTrue(self.page.locator('#typing-guide').is_hidden())
+        self.assertEqual(self.page.locator('body').evaluate('el => getComputedStyle(el).paddingRight'), '0px')
+        self.assertEqual(self.page.locator('.site-footer').evaluate('el => getComputedStyle(el).position'), 'fixed')
+
     def test_cached_previous_script_does_not_break_writing_page(self):
         root = Path(__file__).resolve().parents[1]
         requests = []

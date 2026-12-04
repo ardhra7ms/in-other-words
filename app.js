@@ -1,4 +1,5 @@
 import { alphabet, vowels, referenceAlphabet, doubtfulLetters, variants, discoveryLetters, tokenize } from './alphabet.js?v=e8c4a2279b4c';
+import { setupTypingGuide } from './typing-guide.js?v=83948806e7dd';
 
 const $ = selector => document.querySelector(selector);
 const exhibit = $('#tree-exhibit');
@@ -361,6 +362,7 @@ $('#vowels-grid').replaceChildren(...vowels.map(entry => renderTile(entry, 3)));
 $('#variants-grid').replaceChildren(...variants.map(entry => renderTile(entry, 3)));
 
 const input = $('#latin-input');
+const closeTypingGuide = setupTypingGuide(referenceAlphabet);
 const draftKey = 'in-other-words:draft';
 let savedDraft = null;
 
@@ -486,6 +488,7 @@ function route() {
   const requested = location.hash.slice(1);
   const current = routes.has(requested) ? requested : 'tree';
   if (requested && !routes.has(requested)) history.replaceState(null, '', '#tree');
+  if (current !== 'write') closeTypingGuide();
   closeLetter();
   stopAudio();
   for (const name of routes) {

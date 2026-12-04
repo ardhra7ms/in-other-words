@@ -7,8 +7,8 @@
   <meta name="description" content="Languages evolve as they lend and borrow. Here's an attempt to write Afaan Oromoo, an old East African language reimagined in the South Indian Malayalam script.">
   <title>In Other Words</title>
   <link rel="icon" href="assets/nib.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=0d2fc2df0f75">
-  <script type="module" src="app.js?v=846bf4755fac"></script>
+  <link rel="stylesheet" href="styles.css?v=5d8ecfda13b6">
+  <script type="module" src="app.js?v=d1dbe1f853fb"></script>
 </head>
 <body data-view="tree">
   <a class="skip-link" href="#main">Skip to the exhibit</a>
@@ -67,7 +67,7 @@
             <p id="draft-error" class="error-message" role="alert"></p>
           </div>
           <div class="writing-side output-side">
-            <div class="field-heading"><h2 id="script-output-heading">Malayalam script</h2><button id="print-writing" type="button" class="text-action" disabled>Print</button></div>
+            <div class="field-heading"><h2 id="script-output-heading">Malayalam script</h2><div class="writing-actions"><button id="open-typing-guide" type="button" class="text-action" aria-controls="typing-guide" aria-expanded="false" disabled>Typing guide</button><button id="print-writing" type="button" class="text-action" disabled>Print</button></div></div>
             <section id="script-output" class="script-output" aria-labelledby="script-output-heading"></section>
             <p id="writing-status" class="field-note" role="status"></p>
           </div>
@@ -114,6 +114,15 @@
       </article>
     </section>
   </main>
+  <dialog id="typing-guide" class="typing-guide" aria-labelledby="typing-guide-heading">
+    <header class="typing-guide-header"><h2 id="typing-guide-heading">Typing guide</h2><button type="button" class="text-action close-typing-guide" autofocus>Close</button></header>
+    <p class="field-note">Latin letters and typing sequences. Uppercase and lowercase both work.</p>
+    <div class="typing-guide-content" tabindex="0" role="region" aria-label="Typing keys and patterns">
+      <section aria-labelledby="guide-letters-heading"><h3 id="guide-letters-heading">Oromoo letters</h3><ul class="typing-guide-letters"></ul></section>
+      <section aria-labelledby="guide-vowels-heading"><h3 id="guide-vowels-heading">Short and long vowels</h3><p class="typing-guide-note">Double a vowel to lengthen it. Short above, long below.</p><ul class="typing-guide-vowels"></ul></section>
+      <section aria-labelledby="guide-patterns-heading"><h3 id="guide-patterns-heading">Try the pattern</h3><ul class="typing-guide-patterns"></ul></section>
+    </div>
+  </dialog>
   <footer class="site-footer"><p>&copy; 2026 Ardhra Sivasankaran. This website and its contents are protected by copyright.</p></footer>
   <noscript><p class="noscript-note">The butterfly interactions and letter reference need JavaScript. Enable it to explore the exhibit.</p></noscript>
 </body>
