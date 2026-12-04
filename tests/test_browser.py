@@ -513,8 +513,8 @@ class ExhibitTests(unittest.TestCase):
         self.assertEqual(self.page.locator('#motion-toggle').count(), 0)
         invitation = self.page.locator('.scene-invitation')
         self.assertEqual(invitation.inner_text(), 'chase a butterfly')
-        self.assertEqual(invitation.evaluate('el => el.tagName'), 'EM')
-        self.assertEqual(invitation.evaluate('el => getComputedStyle(el).fontStyle'), 'italic')
+        self.assertEqual(invitation.evaluate('el => el.tagName'), 'P')
+        self.assertEqual(invitation.evaluate('el => getComputedStyle(el).fontStyle'), 'normal')
         self.assertEqual(invitation.locator('a, button').count(), 0)
         self.assertIn('The Oromoo alphabet', self.page.locator('.exhibit-bottom > a').inner_text())
         self.assertIn('cursor-pen-v4.png', self.page.locator('body').evaluate('el => getComputedStyle(el).cursor'))
@@ -548,6 +548,27 @@ class ExhibitTests(unittest.TestCase):
         heading = self.page.locator('#alphabet-heading').bounding_box()
         grid = self.page.locator('#alphabet-grid').bounding_box()
         self.assertLessEqual(heading['y'] + heading['height'], grid['y'])
+
+    def test_tree_caption_and_copyright_are_anchored_to_content(self):
+        for width, height in [(2000, 1200), (1440, 1000), (1000, 900), (390, 844), (320, 640)]:
+            with self.subTest(width=width):
+                self.page.set_viewport_size({'width': width, 'height': height})
+                self.page.evaluate('document.fonts.ready')
+                invitation = self.page.locator('.scene-invitation')
+                link = self.page.locator('.exhibit-bottom > a')
+                for property in ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle']:
+                    self.assertEqual(invitation.evaluate('(el, key) => getComputedStyle(el)[key]', property), link.evaluate('(el, key) => getComputedStyle(el)[key]', property))
+                caption = invitation.bounding_box()
+                tree = self.page.locator('.tree-stage').bounding_box()
+                self.assertGreaterEqual(caption['y'], tree['y'] + tree['height'] - 1)
+                self.assertAlmostEqual(caption['x'] + caption['width'] / 2, tree['x'] + tree['width'] / 2, delta=1)
+                footer = self.page.locator('.site-footer p')
+                footer_bounds = footer.bounding_box()
+                link_bounds = link.bounding_box()
+                self.assertAlmostEqual(footer_bounds['x'], link_bounds['x'], delta=1)
+                self.assertLessEqual(footer_bounds['y'] - link_bounds['y'] - link_bounds['height'], 24)
+                self.assertEqual(footer.evaluate('el => getComputedStyle(el).fontSize'), '13px')
+                self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'), width)
 
     def test_copyright_follows_content_and_scrolls_on_every_route(self):
         for width, height in [(1440, 900), (1280, 650), (390, 844), (320, 640)]:
