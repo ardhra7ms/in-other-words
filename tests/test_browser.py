@@ -552,16 +552,29 @@ class ExhibitTests(unittest.TestCase):
         self.navigate('write')
         self.assertEqual(self.page.locator('#latin-input').evaluate("el => getComputedStyle(el, '::selection').backgroundColor"), 'rgb(173, 255, 0)')
 
-    def test_selected_landing_type_spacing_and_lowered_left_content(self):
+    def test_landing_gradient_has_readable_selection_and_forced_colors(self):
+        heading = self.page.locator('#tree-heading')
+        background = heading.evaluate('el => getComputedStyle(el).backgroundImage')
+        self.assertIn('linear-gradient', background)
+        self.assertIn('rgb(184, 51, 255)', background)
+        self.assertIn('rgb(173, 255, 0)', background)
+        for selector in ['#tree-heading', '#tree-heading em']:
+            self.assertEqual(self.page.locator(selector).evaluate("el => getComputedStyle(el, '::selection').webkitTextFillColor"), 'rgb(255, 255, 255)')
+        self.page.emulate_media(forced_colors='active')
+        self.assertEqual(heading.evaluate('el => getComputedStyle(el).backgroundImage'), 'none')
+        self.assertNotEqual(heading.evaluate('el => getComputedStyle(el).webkitTextFillColor'), 'rgba(0, 0, 0, 0)')
+
+    def test_selected_landing_type_spacing_and_raised_left_content(self):
         for width, height in [(1440, 900), (1512, 800), (1512, 982)]:
             with self.subTest(width=width, height=height):
                 self.page.set_viewport_size({'width': width, 'height': height})
                 self.page.evaluate('document.fonts.ready')
                 heading = self.page.locator('#tree-heading')
-                self.assertAlmostEqual(float(heading.evaluate('el => parseFloat(getComputedStyle(el).fontSize)')), 96 * .85, delta=.01)
+                self.assertAlmostEqual(float(heading.evaluate('el => parseFloat(getComputedStyle(el).fontSize)')), 96, delta=.01)
                 for selector, property, expected in [('#tree-heading', 'marginBottom', 22 * 1.2), ('.exhibit-subtitle', 'marginBottom', 16 * 1.2), ('.exhibit-bottom', 'marginTop', 24 * 1.2), ('.exhibit-subtitle', 'fontSize', 22), ('.intro-copy', 'fontSize', 15)]:
                     self.assertAlmostEqual(float(self.page.locator(selector).evaluate('(el, key) => parseFloat(getComputedStyle(el)[key])', property)), expected, delta=.01)
-                self.assertGreaterEqual(heading.bounding_box()['y'], height * .43 - 1)
+                self.assertAlmostEqual(heading.bounding_box()['y'], height * .43 * .8, delta=1)
+                self.assertAlmostEqual(float(self.page.locator('.exhibit-bottom > a').evaluate('el => parseFloat(getComputedStyle(el).fontSize)')), 14 * 1.2, delta=.01)
                 self.assertEqual(self.page.locator('.exhibit-intro .exhibit-bottom > a').count(), 1)
                 self.page.wait_for_function('document.documentElement.scrollHeight <= innerHeight')
 
@@ -588,7 +601,7 @@ class ExhibitTests(unittest.TestCase):
                     self.navigate(route)
                     self.page.evaluate("window.scrollTo({top: 0, behavior: 'instant'})")
                     footer = self.page.locator('.site-footer')
-                    self.assertEqual(footer.inner_text(), '© 2026 Ardhra Sivasankaran. Handcrafted site; hand-drawn script and artwork. No copying or AI training.')
+                    self.assertEqual(footer.inner_text(), '© 2026 Ardhra Sivasankaran. Hand-drawn script and artwork. No copying or AI training.')
                     self.assertTrue(footer.is_visible())
                     self.assertEqual(footer.evaluate('el => getComputedStyle(el).position'), 'static')
                     self.assertLess(float(footer.evaluate('el => parseFloat(getComputedStyle(el).fontSize)')), 16)
