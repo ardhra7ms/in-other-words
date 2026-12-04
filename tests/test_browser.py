@@ -511,11 +511,8 @@ class ExhibitTests(unittest.TestCase):
         self.assertEqual(' '.join(self.page.locator('#tree-heading').inner_text().split()), 'In other words')
         self.assertEqual(self.page.locator('.intro-copy').inner_text(), "Languages evolve as they lend and borrow. Here's an attempt to write Afaan Oromoo, an old East African language reimagined in the South Indian Malayalam script.")
         self.assertEqual(self.page.locator('#motion-toggle').count(), 0)
-        invitation = self.page.locator('.scene-invitation')
-        self.assertEqual(invitation.inner_text(), 'chase a butterfly')
-        self.assertEqual(invitation.evaluate('el => el.tagName'), 'P')
-        self.assertEqual(invitation.evaluate('el => getComputedStyle(el).fontStyle'), 'normal')
-        self.assertEqual(invitation.locator('a, button').count(), 0)
+        self.assertEqual(self.page.locator('.scene-invitation').count(), 0)
+        self.assertNotIn('chase a butterfly', self.page.locator('#tree-view').inner_text())
         self.assertIn('The Oromoo alphabet', self.page.locator('.exhibit-bottom > a').inner_text())
         self.assertIn('cursor-pen-v4.png', self.page.locator('body').evaluate('el => getComputedStyle(el).cursor'))
         for selector in ['nav a', '.butterfly']:
@@ -549,19 +546,19 @@ class ExhibitTests(unittest.TestCase):
         grid = self.page.locator('#alphabet-grid').bounding_box()
         self.assertLessEqual(heading['y'] + heading['height'], grid['y'])
 
-    def test_tree_caption_and_copyright_are_anchored_to_content(self):
+    def test_brown_page_selection_is_purple_with_white_text(self):
+        selection = self.page.locator('.intro-copy').evaluate("el => { const style = getComputedStyle(el, '::selection'); return {background: style.backgroundColor, color: style.color}; }")
+        self.assertEqual(selection, {'background': 'rgb(166, 0, 255)', 'color': 'rgb(255, 255, 255)'})
+        self.navigate('write')
+        self.assertEqual(self.page.locator('#latin-input').evaluate("el => getComputedStyle(el, '::selection').backgroundColor"), 'rgb(173, 255, 0)')
+
+    def test_tree_copyright_is_anchored_to_alphabet_link(self):
         for width, height in [(2000, 1200), (1440, 1000), (1000, 900), (390, 844), (320, 640)]:
             with self.subTest(width=width):
                 self.page.set_viewport_size({'width': width, 'height': height})
                 self.page.evaluate('document.fonts.ready')
-                invitation = self.page.locator('.scene-invitation')
+                self.page.wait_for_function('document.documentElement.scrollWidth <= innerWidth')
                 link = self.page.locator('.exhibit-bottom > a')
-                for property in ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle']:
-                    self.assertEqual(invitation.evaluate('(el, key) => getComputedStyle(el)[key]', property), link.evaluate('(el, key) => getComputedStyle(el)[key]', property))
-                caption = invitation.bounding_box()
-                tree = self.page.locator('.tree-stage').bounding_box()
-                self.assertGreaterEqual(caption['y'], tree['y'] + tree['height'] - 1)
-                self.assertAlmostEqual(caption['x'] + caption['width'] / 2, tree['x'] + tree['width'] / 2, delta=1)
                 footer = self.page.locator('.site-footer p')
                 footer_bounds = footer.bounding_box()
                 link_bounds = link.bounding_box()
