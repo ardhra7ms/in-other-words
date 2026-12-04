@@ -308,7 +308,7 @@ class ExhibitTests(unittest.TestCase):
                 tree_before = page.locator('.tree-art').evaluate(tree_position)
                 target.tap(force=True)
                 self.assertTrue(page.locator('#letter-note').is_visible())
-                self.assertTrue(page.locator('#tree-instructions').is_visible())
+                self.assertTrue(page.locator('#tree-subtitle').is_visible())
                 bounds = page.locator('#letter-note').bounding_box()
                 self.assertGreaterEqual(bounds['x'], 0)
                 self.assertLessEqual(bounds['x'] + bounds['width'], 320)
@@ -488,6 +488,24 @@ class ExhibitTests(unittest.TestCase):
         self.assertEqual(first.evaluate('el => getComputedStyle(el).animationName'), 'none')
         self.assertEqual(first.locator('.wing-left').evaluate('el => getComputedStyle(el).animationName'), 'none')
 
+    def test_landing_subtitle_follows_title_without_removed_notices(self):
+        for width in [1440, 390, 320]:
+            with self.subTest(width=width):
+                self.page.set_viewport_size({'width': width, 'height': 1000})
+                self.page.evaluate('document.fonts.ready')
+                subtitle = self.page.locator('#tree-subtitle')
+                self.assertEqual(subtitle.inner_text(), 'Afaan Oromoo in Malayalam')
+                self.assertTrue(subtitle.evaluate("el => el.previousElementSibling.id === 'tree-heading' && el.nextElementSibling.classList.contains('intro-copy')"))
+                heading_bounds = self.page.locator('#tree-heading').bounding_box()
+                subtitle_bounds = subtitle.bounding_box()
+                copy_bounds = self.page.locator('.intro-copy').bounding_box()
+                self.assertGreaterEqual(subtitle_bounds['y'], heading_bounds['y'] + heading_bounds['height'])
+                self.assertLessEqual(subtitle_bounds['y'] + subtitle_bounds['height'], copy_bounds['y'])
+                content = self.page.locator('#tree-view').text_content()
+                self.assertNotIn('Hover over or select a butterfly to see its letter.', content)
+                self.assertNotIn('Pronunciation recordings to come.', content)
+                self.assertEqual(content.count('Afaan Oromoo in Malayalam'), 1)
+
     def test_approved_copy_and_noninteractive_invitation(self):
         self.assertEqual(self.page.locator('.wordmark').inner_text(), 'In other words')
         self.assertEqual(' '.join(self.page.locator('#tree-heading').inner_text().split()), 'In other words')
@@ -662,7 +680,7 @@ class ExhibitTests(unittest.TestCase):
         visual_width = first.locator('svg').evaluate('el => parseFloat(getComputedStyle(el).width)')
         self.assertLess(visual_width, first.bounding_box()['width'])
         samples = {
-            'tree': ['nav a', '.intro-copy', '.work-in-progress', '.letter-idle span'],
+            'tree': ['nav a', '.intro-copy', '.exhibit-subtitle'],
             'write': ['#writing-status', '.field-heading label'],
             'script': ['.letter-kind', '.audio-state'],
             'story': ['.book-note'],

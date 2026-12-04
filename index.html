@@ -7,7 +7,7 @@
   <meta name="description" content="Languages evolve as they lend and borrow. Here's an attempt to write Afaan Oromoo, an old East African language reimagined in the South Indian Malayalam script.">
   <title>In Other Words</title>
   <link rel="icon" href="assets/nib.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=5d8ecfda13b6">
+  <link rel="stylesheet" href="styles.css?v=0fbb7d7a2ac8">
   <script type="module" src="app.js?v=d1dbe1f853fb"></script>
 </head>
 <body data-view="tree">
@@ -28,6 +28,7 @@
         <div class="exhibit-copy">
           <div class="exhibit-intro">
             <h1 id="tree-heading" tabindex="-1">In other<br><em>words</em></h1>
+            <p class="exhibit-subtitle" id="tree-subtitle">Afaan Oromoo in Malayalam</p>
             <p class="intro-copy">Languages evolve as they lend and borrow. Here's an attempt to write Afaan Oromoo, an old East African language reimagined in the South Indian Malayalam script.</p>
           </div>
           <div class="letter-note-slot">
@@ -38,19 +39,17 @@
               <div class="audio-row"><button id="note-audio" class="audio-button" type="button" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zM17 8q5 4 0 8M19 4q9 8 0 16"/></svg><span>Pronunciation</span></button><span id="note-audio-state" class="audio-state">Recording to come</span></div>
               <p id="note-audio-error" class="error-message" role="alert"></p>
             </section>
-            <p class="letter-idle" id="tree-instructions">Afaan Oromoo in Malayalam<span>Hover over or select a butterfly to see its letter.</span></p>
           </div>
         </div>
         <div class="tree-stage" id="tree-stage">
           <img class="tree-art" src="assets/tree.png" alt="A hand-drawn tree with curling lime-green branches and violet details." width="877" height="849">
-          <div id="butterflies" class="butterfly-field" role="group" aria-label="Discover the handwritten letters" aria-describedby="tree-instructions"></div>
+          <div id="butterflies" class="butterfly-field" role="group" aria-label="Discover the handwritten letters" aria-describedby="tree-subtitle"></div>
         </div>
       </div>
       <div class="exhibit-bottom">
         <a href="#script">The Oromoo alphabet <span aria-hidden="true">&#8599;</span></a>
         <em class="scene-invitation">chase a butterfly</em>
       </div>
-      <p class="work-in-progress">Pronunciation recordings to come.</p>
     </section>
 
     <section id="write-view" class="view inner-view" aria-labelledby="write-heading" hidden>
