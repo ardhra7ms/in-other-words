@@ -23,6 +23,7 @@ body[data-view='story']::selection, body[data-view='story'] ::selection { color:
 .site-header nav a { font-size: var(--text-description); }
 .typing-guide-content h3, .tile-top h3, .tile-top h4 { font-size: var(--text-h3); }
 .view h1 { font-size: var(--text-h1); }
+.exhibit-intro h1 { background-image: linear-gradient(145deg, #b833ff, var(--lime)); background-size: 100% 100%; background-repeat: no-repeat; }
 .intro-copy, .page-intro p:not(.eyebrow), .story-copy .story-lead { font: 400 var(--text-description)/1.75 var(--sans); }
 .exhibit-bottom > a { font-size: var(--text-description); }
 .inner-view h1, .paper { --ink: #180a05; color: var(--ink); }
@@ -88,6 +89,7 @@ body[data-view='story']::selection, body[data-view='story'] ::selection { color:
   .letter-note::before, .letter-tile::before { background: CanvasText; clip-path: polygon(100% 0, 100% 100%, 0 100%); filter: none; }
   .site-header :focus-visible, .exhibit-subtitle:focus-visible { outline-color: Highlight; }
   .subtitle-glyph { background: none; color: CanvasText !important; -webkit-text-fill-color: CanvasText !important; }
+  .exhibit-intro h1 { background: none; color: CanvasText; -webkit-text-fill-color: CanvasText; }
 }
 @media print {
   body[data-view='tree'], body[data-view='story'] { background: white; color: black; --ink: black; }

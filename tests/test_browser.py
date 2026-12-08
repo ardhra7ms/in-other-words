@@ -119,7 +119,7 @@ class ExhibitTests(unittest.TestCase):
                 self.page.locator('#latin-input').fill('Afaan Oromoo')
                 self.assertEqual(self.page.locator('#writing-status').inner_text(), 'Shown as typed.')
             text = self.page.locator('body').inner_text().lower()
-            for phrase in ['recording to come', 'coming soon', 'not set up yet']:
+            for phrase in ['recording to come', 'coming soon', 'not set up yet', 'will be added here']:
                 self.assertNotIn(phrase, text)
         self.assertTrue(self.page.locator('#script-view .audio-state').evaluate_all('els => els.every(el => el.hidden && !el.textContent)'))
 
@@ -684,6 +684,8 @@ class ExhibitTests(unittest.TestCase):
         self.assertIn('linear-gradient', background)
         self.assertIn('rgb(184, 51, 255)', background)
         self.assertIn('rgb(173, 255, 0)', background)
+        self.assertIn('145deg', background)
+        self.assertEqual(self.page.locator('#tree-heading em').evaluate('el => getComputedStyle(el).backgroundImage'), 'none')
         for selector in ['#tree-heading', '#tree-heading em']:
             self.assertEqual(self.page.locator(selector).evaluate("el => getComputedStyle(el, '::selection').webkitTextFillColor"), 'rgb(255, 255, 255)')
         self.page.emulate_media(forced_colors='active')
