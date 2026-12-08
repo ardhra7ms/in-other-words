@@ -362,6 +362,32 @@ $('#doubtful-grid').replaceChildren(...doubtfulLetters.map(entry => renderTile(e
 $('#vowels-grid').replaceChildren(...vowels.map(entry => renderTile(entry, 3)));
 $('#variants-grid').replaceChildren(...variants.map(entry => renderTile(entry, 3)));
 
+const firstTile = $('#alphabet-grid .letter-tile');
+const firstSpeaker = firstTile.querySelector('.audio-button');
+const speakerHint = document.createElement('div');
+speakerHint.className = 'speaker-hint';
+speakerHint.innerHTML = '<span id="speaker-hint-text">Hear the letter</span><button type="button" class="close-speaker-hint" aria-label="Close pronunciation hint">&times;</button>';
+firstSpeaker.setAttribute('aria-describedby', 'speaker-hint-text');
+firstSpeaker.after(speakerHint);
+function closeSpeakerHint() {
+  const restoreFocus = speakerHint.contains(document.activeElement);
+  speakerHint.hidden = true;
+  firstTile.dataset.hintDismissed = 'true';
+  firstSpeaker.removeAttribute('aria-describedby');
+  if (restoreFocus) {
+    const target = firstSpeaker.disabled ? firstTile.querySelector('h3') : firstSpeaker;
+    if (target !== firstSpeaker) target.tabIndex = -1;
+    target.focus({ preventScroll: true });
+  }
+}
+speakerHint.querySelector('button').addEventListener('click', closeSpeakerHint);
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && document.body.dataset.view === 'script' && !speakerHint.hidden) {
+    event.preventDefault();
+    closeSpeakerHint();
+  }
+});
+
 const input = $('#latin-input');
 const closeTypingGuide = setupTypingGuide(referenceAlphabet);
 const draftKey = 'in-other-words:draft';

@@ -648,10 +648,10 @@ class ExhibitTests(unittest.TestCase):
         self.page.emulate_media(reduced_motion='reduce')
         self.assertEqual(first.evaluate('el => getComputedStyle(el).animationName'), 'none')
 
-    def test_chart_print_button_and_translucent_alphabet_link(self):
+    def test_chart_print_button_and_border_only_alphabet_link(self):
         link = self.page.locator('.exhibit-bottom > a')
         self.assertEqual(link.evaluate('el => getComputedStyle(el).borderTopWidth'), '1px')
-        self.assertNotEqual(link.evaluate('el => getComputedStyle(el).backgroundColor'), 'rgba(0, 0, 0, 0)')
+        self.assertEqual(link.evaluate('el => getComputedStyle(el).backgroundColor'), 'rgba(0, 0, 0, 0)')
         link.hover()
         self.assertEqual(link.evaluate('el => getComputedStyle(el).textDecorationLine'), 'none')
         self.assertEqual(link.locator('.alphabet-link-label').evaluate('el => getComputedStyle(el).textDecorationLine'), 'underline')
@@ -666,6 +666,76 @@ class ExhibitTests(unittest.TestCase):
             self.assertAlmostEqual(grid['y'] - button['y'] - button['height'], 16, delta=1)
             self.assertTrue(self.page.locator('#print-script').evaluate('el => el.parentElement.classList.contains("alphabet-toolbar")'))
             self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+
+    def test_speaker_hint_is_small_dismissible_and_stays_dismissed(self):
+        self.assertTrue(self.page.locator('.speaker-hint').is_hidden())
+        self.page.goto(BASE_URL + '/#script')
+        hint = self.page.locator('.speaker-hint')
+        self.assertEqual(hint.locator('span').inner_text(), 'Hear the letter')
+        self.assertEqual(hint.count(), 1)
+        first = self.page.locator('#alphabet-grid .audio-button').first
+        self.assertEqual(first.get_attribute('aria-describedby'), 'speaker-hint-text')
+        for width in [1512, 768, 390, 320]:
+            self.page.set_viewport_size({'width':width, 'height':1000})
+            self.page.evaluate('document.fonts.ready')
+            self.page.evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
+            bounds = hint.bounding_box()
+            icon = first.bounding_box()
+            self.assertLessEqual(bounds['height'], 36)
+            self.assertLessEqual(bounds['y'] + bounds['height'], icon['y'])
+            self.assertLessEqual(bounds['x'] + bounds['width'], width)
+            self.assertGreaterEqual(bounds['x'], 0)
+            self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+        close = hint.get_by_role('button', name='Close pronunciation hint')
+        self.assertGreaterEqual(close.bounding_box()['width'], 24)
+        self.assertGreaterEqual(close.bounding_box()['height'], 24)
+        close.focus()
+        close.press('Enter')
+        self.assertTrue(hint.is_hidden())
+        self.assertIsNone(first.get_attribute('aria-describedby'))
+        self.assertEqual(first.locator('svg').evaluate('el => getComputedStyle(el).animationName'), 'none')
+        self.assertTrue(self.page.locator('#alphabet-grid h3').first.evaluate('el => el === document.activeElement'))
+        self.navigate('tree')
+        self.navigate('script')
+        self.assertTrue(hint.is_hidden())
+        self.page.reload()
+        self.assertTrue(hint.is_visible())
+        hint.get_by_role('button', name='Close pronunciation hint').click()
+        self.assertTrue(hint.is_hidden())
+
+    def test_speaker_hint_escape_reduced_motion_and_print(self):
+        self.page.emulate_media(reduced_motion='reduce')
+        self.navigate('script')
+        hint = self.page.locator('.speaker-hint')
+        self.assertTrue(hint.is_visible())
+        self.assertEqual(self.page.locator('#alphabet-grid .audio-button svg').first.evaluate('el => getComputedStyle(el).animationName'), 'none')
+        self.page.emulate_media(media='print')
+        self.assertTrue(hint.is_hidden())
+        self.page.emulate_media(media='screen', forced_colors='active')
+        self.assertTrue(hint.is_visible())
+        self.assertNotEqual(hint.evaluate('el => getComputedStyle(el).backgroundColor'), hint.evaluate('el => getComputedStyle(el).color'))
+        self.page.keyboard.press('Escape')
+        self.assertTrue(hint.is_hidden())
+        self.assertTrue(self.page.locator('#script-heading').evaluate('el => el === document.activeElement'))
+
+    def test_typed_malayalam_uses_manjari_without_changing_latin_type(self):
+        self.navigate('write')
+        client = self.context.new_cdp_session(self.page)
+        client.send('DOM.enable')
+        client.send('CSS.enable')
+        for value, expected in [('മലയാളത്തിൽ', 'Manjari-Thin'), ('Afaan Oromoo', 'Cormorant')]:
+            self.page.locator('#latin-input').fill(value)
+            self.page.evaluate('document.fonts.ready')
+            self.assertEqual(self.page.locator('#script-output').inner_text(), value)
+            root = client.send('DOM.getDocument')['root']['nodeId']
+            node = client.send('DOM.querySelector', {'nodeId':root, 'selector':'#script-output'})['nodeId']
+            fonts = client.send('CSS.getPlatformFontsForNode', {'nodeId':node})['fonts']
+            self.assertTrue(fonts)
+            self.assertTrue(all(expected in font['postScriptName'] for font in fonts), fonts)
+        for selector in ['#latin-input', '#script-output']:
+            self.assertIn('Manjari', self.page.locator(selector).evaluate('el => getComputedStyle(el).fontFamily'))
+            self.assertEqual(self.page.locator(selector).evaluate('el => getComputedStyle(el).fontSynthesis'), 'none')
+        client.detach()
 
     def test_subtitle_helix_colours_graphemes_keyboard_pause_and_reduced_motion(self):
         subtitle = self.page.locator('#tree-subtitle')
