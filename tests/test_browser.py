@@ -118,24 +118,35 @@ class ExhibitTests(unittest.TestCase):
         self.assertTrue(self.page.locator('.site-footer').is_visible())
         self.assertIn('No copying or AI training.', self.page.locator('.site-footer').inner_text())
 
-    def test_writing_preserves_input_without_fabricated_conversion(self):
+    def test_writing_mirrors_whole_words_exactly_without_token_boxes(self):
         self.navigate('write')
         self.assertTrue(self.page.locator('#latin-input').evaluate('el => el === document.activeElement'))
         self.assertEqual(self.page.locator('#script-output').inner_text(), 'എഴുതുക')
-        self.page.locator('#latin-input').fill("CHaa’dh nn <img src=x onerror=alert(1)>")
-        self.page.wait_for_function("document.querySelectorAll('.pending-token').length > 0")
-        labels = self.page.locator('.pending-token').all_text_contents()
-        self.assertEqual(labels[:5], ['CH', 'aa', 'dh', 'n', 'n'])
-        self.assertEqual(self.page.locator('.unsupported-token').first.inner_text(), "'")
-        self.assertIn('not a conversion', self.page.locator('#writing-status').inner_text())
-        self.assertGreater(self.page.locator('.unsupported-token').count(), 0)
+        text = "  Afaan Oromoo  CHaa’dh\nCafe\u0301, 123 — മലയാളത്തിൽ 👩🏽‍💻\n<img src=x onerror=alert(1)>  "
+        self.page.locator('#latin-input').fill(text)
+        self.assertEqual(self.page.locator('#script-output').text_content(), text)
+        self.assertEqual(self.page.locator('#script-output > *').count(), 0)
+        self.assertEqual(self.page.locator('.pending-token, .unsupported-token').count(), 0)
+        self.assertIn('Shown as typed', self.page.locator('#writing-status').inner_text())
         self.assertEqual(self.page.locator('#script-output img').count(), 0)
-        self.assertTrue(self.page.locator('#print-writing').is_disabled())
+        self.assertTrue(self.page.locator('#print-writing').is_enabled())
+        self.page.evaluate('window.print = () => window.printRequested = true')
+        self.page.locator('#print-writing').click()
+        self.assertTrue(self.page.evaluate('window.printRequested'))
+        self.assertEqual(self.page.locator('#script-output').text_content(), text)
         self.page.locator('#clear-input').click()
         self.assertEqual(self.page.locator('#latin-input').input_value(), '')
         self.assertTrue(self.page.locator('#clear-input').is_disabled())
         self.assertEqual(self.page.locator('#script-output').inner_text(), 'എഴുതുക')
+        self.assertTrue(self.page.locator('#print-writing').is_disabled())
         self.assertTrue(self.page.locator('#latin-input').evaluate('el => el === document.activeElement'))
+
+    def test_writing_preserves_whitespace_without_enabling_empty_prints(self):
+        self.navigate('write')
+        self.page.locator('#latin-input').fill(' \t\n  ')
+        self.assertEqual(self.page.locator('#script-output').text_content(), ' \t\n  ')
+        self.assertEqual(self.page.locator('.output-placeholder').count(), 0)
+        self.assertTrue(self.page.locator('#print-writing').is_disabled())
 
     def test_native_glyph_assets_and_complete_butterfly_inventory(self):
         root = Path(__file__).resolve().parents[1]
@@ -532,7 +543,7 @@ class ExhibitTests(unittest.TestCase):
         self.assertIsNone(self.page.locator('#latin-input').get_attribute('aria-describedby'))
         self.assertEqual(self.page.locator('#writing-status').inner_text(), '')
         self.assertEqual(self.page.locator('#latin-input').evaluate('el => getComputedStyle(el).cursor'), 'text')
-        self.assertEqual(self.page.locator('#script-output-heading').inner_text(), 'Malayalam script')
+        self.assertEqual(self.page.locator('#script-output-heading').inner_text(), 'Preview')
         self.assertEqual(self.page.locator('#script-output').inner_text(), 'എഴുതുക')
         self.assertEqual(self.page.locator('.output-placeholder').get_attribute('lang'), 'ml')
         self.page.locator('#latin-input').click()

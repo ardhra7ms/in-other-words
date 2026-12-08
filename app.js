@@ -1,4 +1,4 @@
-import { alphabet, vowels, referenceAlphabet, doubtfulLetters, variants, discoveryLetters, tokenize } from './alphabet.js?v=e8c4a2279b4c';
+import { alphabet, vowels, referenceAlphabet, doubtfulLetters, variants, discoveryLetters } from './alphabet.js?v=e8c4a2279b4c';
 import { setupTypingGuide } from './typing-guide.js?v=83948806e7dd';
 
 const $ = selector => document.querySelector(selector);
@@ -18,7 +18,6 @@ let currentAudio = null;
 let audioButton = null;
 let audioRequest = 0;
 let printReady = false;
-let writingTimer;
 let revealTimer;
 let revealQueue = [];
 let pointerEngaged = false;
@@ -379,41 +378,9 @@ function reportDraftError(error, message) {
 }
 
 function renderWriting() {
-  const tokens = tokenize(input.value);
-  const fragment = document.createDocumentFragment();
-  let missing = 0;
-  let unsupported = 0;
-  let letters = 0;
-  for (const token of tokens) {
-    if (token.type === 'space') {
-      fragment.append(document.createTextNode(token.text));
-    } else if (token.type === 'unsupported') {
-      unsupported++;
-      const span = document.createElement('span');
-      span.className = 'unsupported-token';
-      span.textContent = token.text;
-      span.setAttribute('aria-label', `${token.text}, no mapping`);
-      fragment.append(span);
-    } else {
-      letters++;
-      if (token.entry.writingGlyph) {
-        const span = document.createElement('span');
-        span.className = 'rendered-token';
-        span.append(glyphElement(token.entry, token.entry.writingGlyph));
-        fragment.append(span);
-      } else {
-        missing++;
-        const span = document.createElement('span');
-        span.className = 'pending-token';
-        span.textContent = token.text;
-        span.setAttribute('aria-label', `${token.text}, writing mapping not set up yet`);
-        fragment.append(span);
-      }
-    }
-  }
   const output = $('#script-output');
   const status = $('#writing-status');
-  if (!input.value.trim()) {
+  if (!input.value) {
     const placeholder = document.createElement('span');
     placeholder.className = 'output-placeholder';
     placeholder.lang = 'ml';
@@ -421,22 +388,16 @@ function renderWriting() {
     output.replaceChildren(placeholder);
     status.textContent = '';
   } else {
-    output.replaceChildren(fragment);
-    const issues = [];
-    if (missing) issues.push('The writing mapping is not set up yet. Dashed spaces show the Latin input, not a conversion.');
-    if (unsupported) issues.push(`${unsupported} ${unsupported === 1 ? 'character has' : 'characters have'} no mapping and ${unsupported === 1 ? 'is' : 'are'} underlined.`);
-    status.textContent = issues.length ? issues.join(' ') : 'Your words in the handwritten script.';
+    output.textContent = input.value;
+    status.textContent = 'Shown as typed. Script conversion is not set up yet.';
   }
   updateWritingControls();
-  printReady = letters > 0 && missing === 0 && unsupported === 0;
+  printReady = input.value.trim().length > 0;
   $('#print-writing').disabled = !printReady;
 }
 input.addEventListener('input', () => {
-  updateWritingControls();
+  renderWriting();
   $('#draft-status').textContent = savedDraft === null ? '' : input.value === savedDraft ? 'Saved in this browser.' : 'Changes not saved.';
-  $('#print-writing').disabled = true;
-  clearTimeout(writingTimer);
-  writingTimer = setTimeout(renderWriting, 200);
 });
 $('#save-draft').addEventListener('click', () => {
   try {
@@ -450,7 +411,6 @@ $('#save-draft').addEventListener('click', () => {
   }
 });
 $('#clear-input').addEventListener('click', () => {
-  clearTimeout(writingTimer);
   $('#draft-status').textContent = '';
   try {
     localStorage.removeItem(draftKey);

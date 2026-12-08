@@ -126,10 +126,6 @@ body { --typing-guide-width: 440px; }
 body[data-typing-guide-mode='modal'] { overflow: hidden; }
 @media (min-width: 1200px) { body[data-typing-guide-mode='docked'] { padding-right: var(--typing-guide-width); } }
 @media (max-width: 480px) { .typing-guide { padding: 20px; } .typing-guide-key { font-size: 21px; } }
-.pending-token { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; height: 58px; margin: 3px 4px 3px 0; padding: 0 8px; border: 1px dashed var(--line); color: var(--muted); font: 400 13px/1 var(--sans); vertical-align: middle; }
-.unsupported-token { text-decoration: underline wavy var(--violet); text-underline-offset: 4px; }
-.rendered-token { display: inline-block; vertical-align: middle; margin-right: 3px; }
-.rendered-token img { width: auto; max-width: 90px; height: 64px; }
 .script-intro { max-width: none; display: flex; align-items: center; justify-content: space-between; gap: 32px; }
 .script-intro > div { max-width: 690px; }
 .outlined-action { display: inline-flex; justify-content: center; align-items: center; gap: 22px; min-height: 46px; padding: 10px 20px; border: 1px solid var(--ink); background: transparent; font-size: 14px; white-space: nowrap; }
@@ -257,7 +253,7 @@ body[data-typing-guide-mode='modal'] { overflow: hidden; }
   .tree-art { forced-color-adjust: none; }
   .story-arrangement { display: none; }
   .letter-note, .paper { background: Canvas; box-shadow: none; }
-  .letter-note, .letter-tile, .pending-token, .typing-guide, .typing-guide-key { border-color: CanvasText; }
+  .letter-note, .letter-tile, .typing-guide, .typing-guide-key { border-color: CanvasText; }
   nav a[aria-current='page'] { text-decoration: underline; }
 }
 @media print {
