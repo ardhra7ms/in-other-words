@@ -8,9 +8,9 @@
   <title>In Other Words</title>
   <link rel="icon" href="assets/nib.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css?v=ff5bc596cd89">
-  <link rel="stylesheet" href="exhibit.css?v=d3ecbb343f71">
+  <link rel="stylesheet" href="exhibit.css?v=9ab87dc1c4eb">
   <script src="subtitle-motion.js?v=c4eb978ed23d" defer></script>
-  <script type="module" src="app.js?v=c5e1a27ba710"></script>
+  <script type="module" src="app.js?v=30e9c1615fd2"></script>
 </head>
 <body data-view="tree">
   <a class="skip-link" href="#main">Skip to the exhibit</a>
@@ -82,19 +82,21 @@
         <h2 id="alphabet-heading" class="alphabet-heading">The old and the new</h2>
         <button id="print-script" type="button" class="outlined-action">Print the script <span aria-hidden="true">&#8599;</span></button>
       </div>
-      <div id="alphabet-grid" class="alphabet-grid"></div>
-      <section class="letter-section" aria-labelledby="doubtful-heading">
-        <h2 id="doubtful-heading">Doubtful entries</h2>
-        <div id="doubtful-grid" class="alphabet-grid"></div>
-      </section>
-      <section class="letter-section" aria-labelledby="vowels-heading">
-        <h2 id="vowels-heading">Vowels</h2>
-        <div id="vowels-grid" class="alphabet-grid"></div>
-      </section>
-      <section class="variants-section" aria-labelledby="variants-heading">
-        <h2 id="variants-heading">Vowel symbols</h2>
-        <div id="variants-grid" class="alphabet-grid variants-grid"></div>
-      </section>
+      <div class="script-reference">
+        <div id="alphabet-grid" class="alphabet-grid"></div>
+        <section class="letter-section" aria-labelledby="doubtful-heading">
+          <h2 id="doubtful-heading">Doubtful entries</h2>
+          <div id="doubtful-grid" class="alphabet-grid"></div>
+        </section>
+        <section class="letter-section" aria-labelledby="vowels-heading">
+          <h2 id="vowels-heading">Vowels</h2>
+          <div id="vowels-grid" class="alphabet-grid"></div>
+        </section>
+        <section class="variants-section" aria-labelledby="variants-heading">
+          <h2 id="variants-heading">Vowel symbols</h2>
+          <div id="variants-grid" class="alphabet-grid variants-grid"></div>
+        </section>
+      </div>
     </section>
 
     <section id="story-view" class="view story-view" aria-labelledby="story-heading" hidden>

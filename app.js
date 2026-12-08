@@ -368,7 +368,19 @@ const speakerHint = document.createElement('div');
 speakerHint.className = 'speaker-hint';
 speakerHint.innerHTML = '<span id="speaker-hint-text">Hear the letter</span><button type="button" class="close-speaker-hint" aria-label="Close pronunciation hint">&times;</button>';
 firstSpeaker.setAttribute('aria-describedby', 'speaker-hint-text');
-firstSpeaker.after(speakerHint);
+const scriptReference = $('.script-reference');
+$('#alphabet-grid').before(speakerHint);
+function positionSpeakerHint() {
+  if (speakerHint.hidden || $('#script-view').hidden || !speakerHint.getClientRects().length) return;
+  const anchor = firstSpeaker.querySelector('svg').getBoundingClientRect();
+  const reference = scriptReference.getBoundingClientRect();
+  speakerHint.style.top = `${anchor.top + anchor.height / 2 - reference.top}px`;
+  speakerHint.style.setProperty('--hint-needle', `${anchor.left - speakerHint.getBoundingClientRect().right - 6}px`);
+}
+const speakerHintLayout = new ResizeObserver(positionSpeakerHint);
+speakerHintLayout.observe(scriptReference);
+speakerHintLayout.observe(firstTile);
+document.fonts.ready.then(positionSpeakerHint);
 function closeSpeakerHint() {
   const restoreFocus = speakerHint.contains(document.activeElement);
   speakerHint.hidden = true;
@@ -486,6 +498,7 @@ function route() {
     else link.removeAttribute('aria-current');
   }
   document.body.dataset.view = current;
+  if (current === 'script') positionSpeakerHint();
   if (current === 'tree') layoutButterflies();
   document.title = current === 'tree' ? 'In Other Words' : `${$(`[data-route='${current}']`).textContent} - In Other Words`;
   if (!firstRoute) {

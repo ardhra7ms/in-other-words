@@ -43,9 +43,12 @@ body[data-view='story']::selection, body[data-view='story'] ::selection { color:
 .letter-note > .audio-row { padding-top: 2px; }
 .letter-note::before { content: ''; position: absolute; top: 0; left: 0; width: 14px; height: 14px; background: #b8aac4; clip-path: polygon(100% 0, 100% 100%, 0 100%); pointer-events: none; }
 .letter-tile .audio-button { min-width: 44px; justify-content: center; color: #1447ff; }
-.letter-tile .audio-row { position: relative; }
-.speaker-hint { position: absolute; bottom: calc(100% - 4px); left: 0; z-index: 1; display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-size: 12px; white-space: nowrap; }
-.close-speaker-hint { display: grid; place-items: center; width: 24px; min-height: 24px; padding: 0; border: 0; background: transparent; font-size: 18px; line-height: 1; }
+.script-reference { position: relative; }
+.speaker-hint { position: absolute; right: calc(100% + 12px); transform: translateY(-50%); z-index: 1; display: flex; align-items: center; gap: 6px; width: 112px; padding: 6px 4px 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font-size: 12px; line-height: 1.5; }
+.speaker-hint::before, .speaker-hint::after { content: ''; position: absolute; left: 100%; top: 50%; transform: translateY(-50%); width: 0; height: 0; pointer-events: none; }
+.speaker-hint::before { border-block: 7px solid transparent; border-left: var(--hint-needle, 30px) solid var(--line); }
+.speaker-hint::after { left: calc(100% - 1px); border-block: 6px solid transparent; border-left: calc(var(--hint-needle, 30px) - 1px) solid var(--surface); }
+.close-speaker-hint { display: grid; place-items: center; flex: 0 0 24px; width: 24px; min-height: 24px; padding: 0; border: 0; background: transparent; font-size: 18px; line-height: 1; }
 body[data-view='script'] #alphabet-grid > .letter-tile:first-child:not([data-hint-dismissed]) .audio-button svg { animation: speaker-introduction 1.5s ease-in-out 10; transform-origin: center; }
 #alphabet-grid > .letter-tile:first-child .audio-button:hover svg { animation-play-state: paused; }
 @keyframes speaker-introduction { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
@@ -85,6 +88,13 @@ body[data-view='script'] #alphabet-grid > .letter-tile:first-child:not([data-hin
   80% { opacity: 0; transform: rotateX(-90deg); }
   86%, 100% { opacity: 0; transform: rotateX(-180deg); }
 }
+@media screen {
+  /* Reserve only the left margin missing for the introductory callout. */
+  .script-reference:has(.speaker-hint:not([hidden])) { margin-inline-start: max(0px, calc(152px - 5vw - max(0px, (100vw - 1440px) / 2))); }
+}
+@media screen and (max-width: 480px) {
+  .script-reference:has(.speaker-hint:not([hidden])) .alphabet-grid { grid-template-columns: minmax(0, 1fr); }
+}
 @media (max-width: 700px) {
   .paper { padding-inline: 12px; border-radius: calc((100vw - 56px) * .05); }
 }
@@ -103,11 +113,14 @@ body[data-view='script'] #alphabet-grid > .letter-tile:first-child:not([data-hin
   .letter-note::before { background: CanvasText; clip-path: polygon(100% 0, 100% 100%, 0 100%); filter: none; }
   .letter-tile .audio-button { color: ButtonText; }
   .exhibit-bottom > a { background: Canvas; border-color: LinkText; }
+  .speaker-hint::before { border-left-color: CanvasText; forced-color-adjust: none; }
+  .speaker-hint::after { border-left-color: Canvas; forced-color-adjust: none; }
   .site-header :focus-visible, .exhibit-subtitle:focus-visible { outline-color: Highlight; }
   .subtitle-glyph { background: none; color: CanvasText !important; -webkit-text-fill-color: CanvasText !important; }
   .exhibit-intro h1 { background: none; color: CanvasText; -webkit-text-fill-color: CanvasText; }
 }
 @media print {
+  .speaker-hint { display: none; }
   body[data-view='tree'], body[data-view='story'] { background: white; color: black; --ink: black; }
   .letter-note { background: transparent; }
   .output-placeholder, .subtitle-face[lang='ml'] .subtitle-glyph { filter: none; }
