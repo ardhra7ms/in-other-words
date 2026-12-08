@@ -1,3 +1,4 @@
+import base64
 import json
 import os
 from pathlib import Path
@@ -90,6 +91,35 @@ class ExhibitTests(unittest.TestCase):
         self.page.emulate_media(reduced_motion='reduce')
         self.page.wait_for_function("document.querySelector('#tree-stage').dataset.paused === 'true'")
         self.assertEqual(first.locator('svg').evaluate("el => getComputedStyle(el).animationName"), 'none')
+
+    def test_fold_reveals_page_background_instead_of_another_card_corner(self):
+        self.page.locator('.butterfly').first.focus()
+        self.page.locator('#letter-note').wait_for(state='visible')
+        self.page.evaluate('document.body.style.background = "#102030"')
+        card = self.page.locator('#letter-note')
+        encoded = base64.b64encode(card.screenshot()).decode()
+        pixels = self.page.evaluate('''async encoded => {
+            const image = new Image();
+            image.src = `data:image/png;base64,${encoded}`;
+            await image.decode();
+            const canvas = document.createElement('canvas');
+            canvas.width = image.width; canvas.height = image.height;
+            const context = canvas.getContext('2d');
+            context.drawImage(image, 0, 0);
+            return [[4,4],[10,10],[20,20]].map(([x,y]) => [...context.getImageData(x,y,1,1).data]);
+        }''', encoded)
+        self.assertEqual(pixels, [[16,32,48,255], [184,170,196,255], [230,220,243,255]])
+        self.assertTrue(card.evaluate('''el => {
+            const box = el.getBoundingClientRect();
+            return !el.contains(document.elementFromPoint(box.left + 4, box.top + 4))
+                && el.contains(document.elementFromPoint(box.left + 10, box.top + 10));
+        }'''))
+        close = card.locator('.close-note')
+        close.focus()
+        self.assertEqual(close.evaluate('el => getComputedStyle(el).outlineOffset'), '-4px')
+        self.assertGreaterEqual(close.bounding_box()['width'], 44)
+        self.assertEqual(self.page.locator('#tree-heading br').count(), 1)
+        self.assertEqual(self.page.locator('#tree-heading em').inner_text(), 'words')
 
     def test_wordmark_is_the_only_home_link_in_the_header(self):
         home = self.page.get_by_role('link', name='In other words, home', exact=True)

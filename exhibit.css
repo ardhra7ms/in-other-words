@@ -30,6 +30,8 @@ body[data-view='story']::selection, body[data-view='story'] ::selection { color:
 .letter-note, .letter-tile, .paper, .story-arrangement span, .typing-guide-key { border-radius: 5%; }
 .paper { border-radius: min(42.5px, calc((90vw - 80px) * .05)); }
 .letter-tile { position: relative; border: 1px solid var(--line); }
+.letter-note, .letter-tile { clip-path: polygon(14px 0, 100% 0, 100% 100%, 0 100%, 0 14px); }
+.letter-note .close-note:focus-visible { outline-offset: -4px; }
 .alphabet-grid { border: 0; gap: 8px; }
 .story-arrangement span { background-color: transparent; }
 .letter-note { --muted: #5f5561; width: 220px; max-width: calc(100% - 24px); padding: 34px 10px 6px; column-gap: 8px; background: #e6dcf3; }
