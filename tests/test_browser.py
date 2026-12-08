@@ -580,7 +580,7 @@ class ExhibitTests(unittest.TestCase):
                 range.setEnd(text, text.length);
                 return range.getClientRects().length;
             }'''), 1)
-        self.assertEqual(self.page.locator('.site-header nav a').first.evaluate('el => getComputedStyle(el).fontSize'), '25px')
+        self.assertEqual(self.page.locator('.site-header nav a').first.evaluate('el => getComputedStyle(el).fontSize'), '16.8px')
         self.assertEqual(self.page.locator('.typing-guide-content h3').first.evaluate('el => getComputedStyle(el).fontSize'), '25px')
         self.assertEqual(self.page.locator('#script-heading em').inner_text(), 'Oromoo')
         self.assertEqual(self.page.locator('#story-heading em').inner_text(), 'a bond uncovered.')

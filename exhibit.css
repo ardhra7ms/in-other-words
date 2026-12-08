@@ -20,7 +20,8 @@ body[data-view='story']::selection, body[data-view='story'] ::selection { color:
 .site-header { max-width: none; margin-block: 0; padding-inline: max(5vw, calc((100% - 1600px) / 2 + 5vw)); color: #f4eee8; background-color: #180a05; background-image: var(--chocolate-dye); background-attachment: fixed; }
 .site-header .wordmark { display: inline-flex; }
 .site-header :focus-visible, .exhibit-subtitle:focus-visible { outline-color: var(--lime); }
-.site-header nav a, .typing-guide-content h3, .tile-top h3, .tile-top h4 { font-size: var(--text-h3); }
+.site-header nav a { font-size: var(--text-description); }
+.typing-guide-content h3, .tile-top h3, .tile-top h4 { font-size: var(--text-h3); }
 .view h1 { font-size: var(--text-h1); }
 .intro-copy, .page-intro p:not(.eyebrow), .story-copy .story-lead { font: 400 var(--text-description)/1.75 var(--sans); }
 .exhibit-bottom > a { font-size: var(--text-description); }
