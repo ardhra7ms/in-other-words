@@ -341,8 +341,8 @@ function renderTile(entry, headingLevel) {
   const play = document.createElement('button');
   play.type = 'button';
   play.className = 'audio-button';
-  play.innerHTML = `${speaker}<span>Listen</span>`;
-  play.setAttribute('aria-label', `Listen to ${entry.label}`);
+  play.innerHTML = speaker;
+  play.setAttribute('aria-label', `Play pronunciation of ${entry.label}`);
   play.disabled = !entry.audio;
   const state = document.createElement('span');
   state.className = 'audio-state';

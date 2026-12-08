@@ -614,8 +614,58 @@ class ExhibitTests(unittest.TestCase):
         self.assertEqual(self.page.locator('.typing-guide-content h3').first.evaluate('el => getComputedStyle(el).fontSize'), '25px')
         self.assertEqual(self.page.locator('#script-heading em').inner_text(), 'Oromoo')
         self.assertEqual(self.page.locator('#story-heading em').inner_text(), 'a bond uncovered.')
-        self.assertTrue(self.page.locator('.letter-note, .letter-tile').evaluate_all('els => els.every(el => ["borderTopLeftRadius","borderTopRightRadius","borderBottomLeftRadius","borderBottomRightRadius"].every(corner => getComputedStyle(el)[corner] === "5%") && getComputedStyle(el,"::before").content !== "none" && getComputedStyle(el,"::before").pointerEvents === "none")'))
+        self.assertTrue(self.page.locator('.letter-note').evaluate('el => ["borderTopLeftRadius","borderTopRightRadius","borderBottomLeftRadius","borderBottomRightRadius"].every(corner => getComputedStyle(el)[corner] === "5%") && getComputedStyle(el,"::before").content !== "none" && getComputedStyle(el,"::before").pointerEvents === "none"'))
         self.assertTrue(self.page.locator('.letter-tile').evaluate_all('els => els.every(el => getComputedStyle(el).backgroundColor === "rgba(0, 0, 0, 0)" || getComputedStyle(el).backgroundColor === "rgb(255, 255, 255)" )'))
+
+    def test_script_grid_is_unfolded_and_speakers_are_blue_icon_only(self):
+        self.navigate('script')
+        cards = self.page.locator('.letter-tile')
+        self.assertEqual(cards.count(), 52)
+        self.assertTrue(cards.evaluate_all('els => els.every(el => getComputedStyle(el).clipPath === "none" && getComputedStyle(el).borderTopLeftRadius === "0px" && getComputedStyle(el,"::before").content === "none")'))
+        self.assertIn(self.page.locator('#alphabet-grid').evaluate('el => getComputedStyle(el).columnGap'), ['normal', '0px'])
+        speakers = cards.locator('.audio-button')
+        self.assertTrue(speakers.evaluate_all('els => els.every(el => !el.textContent.trim() && el.querySelector("svg") && el.getAttribute("aria-label").startsWith("Play pronunciation of ") && getComputedStyle(el).color === "rgb(20, 71, 255)" && el.getBoundingClientRect().width >= 44 && el.getBoundingClientRect().height >= 44)'))
+        self.assertEqual(speakers.locator(':scope > span').count(), 0)
+        self.assertNotIn('Listen', self.page.locator('#script-view').inner_text())
+
+    def test_only_first_script_speaker_gently_pulses_for_fifteen_seconds(self):
+        self.page.goto(BASE_URL + '/#script')
+        first = self.page.locator('#alphabet-grid .audio-button svg').first
+        first.wait_for(state='visible')
+        timing = first.evaluate('''el => {
+            const animation = el.getAnimations()[0];
+            const timing = animation.effect.getComputedTiming();
+            animation.pause(); animation.currentTime = 750;
+            return {duration: timing.duration, iterations: timing.iterations, endTime: timing.endTime};
+        }''')
+        self.assertEqual(timing, {'duration':1500, 'iterations':10, 'endTime':15000})
+        self.page.evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
+        self.assertAlmostEqual(first.evaluate('el => new DOMMatrixReadOnly(getComputedStyle(el).transform).a'), 1.08, places=3)
+        self.assertTrue(self.page.locator('.letter-tile .audio-button svg').evaluate_all('els => els.slice(1).every(el => el.getAnimations().length === 0)'))
+        first.evaluate('el => el.getAnimations()[0].currentTime = 15001')
+        self.page.evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
+        self.assertEqual(first.evaluate('el => getComputedStyle(el).transform'), 'none')
+        self.page.emulate_media(reduced_motion='reduce')
+        self.assertEqual(first.evaluate('el => getComputedStyle(el).animationName'), 'none')
+
+    def test_chart_print_button_and_translucent_alphabet_link(self):
+        link = self.page.locator('.exhibit-bottom > a')
+        self.assertEqual(link.evaluate('el => getComputedStyle(el).borderTopWidth'), '1px')
+        self.assertNotEqual(link.evaluate('el => getComputedStyle(el).backgroundColor'), 'rgba(0, 0, 0, 0)')
+        link.hover()
+        self.assertEqual(link.evaluate('el => getComputedStyle(el).textDecorationLine'), 'none')
+        self.assertEqual(link.locator('.alphabet-link-label').evaluate('el => getComputedStyle(el).textDecorationLine'), 'underline')
+        self.assertEqual(link.locator('[aria-hidden="true"]').evaluate('el => getComputedStyle(el).textDecorationLine'), 'none')
+        link.click()
+        self.page.locator('#script-view').wait_for(state='visible')
+        for width in [1512, 390, 320]:
+            self.page.set_viewport_size({'width':width, 'height':1000})
+            self.page.evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
+            button = self.page.locator('#print-script').bounding_box()
+            grid = self.page.locator('#alphabet-grid').bounding_box()
+            self.assertAlmostEqual(grid['y'] - button['y'] - button['height'], 16, delta=1)
+            self.assertTrue(self.page.locator('#print-script').evaluate('el => el.parentElement.classList.contains("alphabet-toolbar")'))
+            self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
 
     def test_subtitle_helix_colours_graphemes_keyboard_pause_and_reduced_motion(self):
         subtitle = self.page.locator('#tree-subtitle')
