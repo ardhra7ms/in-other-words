@@ -106,7 +106,7 @@ function glyphElement(entry, glyph = entry.glyph, balanceSize = false) {
     image.addEventListener('load', () => {
       // Crops have 8px padding per edge; annotations must not set the letter size.
       const inkHeight = entry.bodyInkHeight ?? image.naturalHeight - 16;
-      const scale = Math.min(1, 34 / inkHeight);
+      const scale = Math.min(1, 28 / inkHeight);
       image.style.maxWidth = `min(100%, ${image.naturalWidth * scale}px)`;
       image.style.maxHeight = `min(100%, ${image.naturalHeight * scale}px)`;
     }, { once: true });

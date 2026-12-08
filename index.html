@@ -3,12 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#ffffff">
-  <meta name="description" content="Languages evolve as they lend and borrow. Here's an attempt to write Afaan Oromoo, an old East African language reimagined in the South Indian Malayalam script.">
+  <meta name="theme-color" content="#180a05">
+  <meta name="description" content="Languages evolve as they lend and borrow. Here's Afaan Oromoo, the mouth of the Oromoo people of Ethiopia, reimagined in Malayalam from Southern India.">
   <title>In Other Words</title>
   <link rel="icon" href="assets/nib.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css?v=ff5bc596cd89">
-  <script type="module" src="app.js?v=401d60214933"></script>
+  <link rel="stylesheet" href="exhibit.css?v=dc094922a8b7">
+  <script src="subtitle-motion.js?v=c4eb978ed23d" defer></script>
+  <script type="module" src="app.js?v=6f56c286ab55"></script>
 </head>
 <body data-view="tree">
   <a class="skip-link" href="#main">Skip to the exhibit</a>
@@ -27,8 +29,8 @@
         <div class="exhibit-copy">
           <div class="exhibit-intro">
             <h1 id="tree-heading" tabindex="-1">In other<br><em>words</em></h1>
-            <p class="exhibit-subtitle" id="tree-subtitle">Afaan Oromoo in Malayalam</p>
-            <p class="intro-copy">Languages evolve as they lend and borrow. Here's an attempt to write Afaan Oromoo, an old East African language reimagined in the South Indian Malayalam script.</p>
+            <button type="button" class="exhibit-subtitle" id="tree-subtitle" aria-label="Pause letter animation" aria-describedby="subtitle-accessible" aria-pressed="false">Afaan Oromoo in Malayalam</button>
+            <p class="intro-copy">Languages evolve as they lend and borrow.<br>Here's <em>Afaan Oromoo</em>, the mouth of the Oromoo people of Ethiopia, reimagined in <em>Malayalam</em> from Southern India.</p>
             <div class="exhibit-bottom">
               <a href="#script">The Oromoo alphabet <span aria-hidden="true">&#8599;</span></a>
             </div>
@@ -74,7 +76,7 @@
 
     <section id="script-view" class="view inner-view script-view" aria-labelledby="script-heading" hidden>
       <header class="page-intro script-intro">
-        <div><h1 id="script-heading" tabindex="-1">The Oromoo <em>alphabet</em></h1><p>Afaan Oromoo in Latin letters, alongside its new handwritten forms. See the letters here, then <a href="#write">write something of your own</a>.</p></div>
+        <div><h1 id="script-heading" tabindex="-1">The <em>Oromoo</em> alphabet</h1><p>Afaan Oromoo in Latin letters, alongside its new handwritten forms. See the letters here, then <a href="#write">write something of your own</a>.</p></div>
         <button id="print-script" type="button" class="outlined-action">Print the script <span aria-hidden="true">&#8599;</span></button>
       </header>
       <h2 id="alphabet-heading" class="alphabet-heading">The old and the new</h2>
@@ -101,7 +103,7 @@
         <span class="piece-bottom-right"></span>
       </div>
       <article class="paper">
-        <h1 id="story-heading" tabindex="-1">In other words,<br><em>a beginning.</em></h1>
+        <h1 id="story-heading" tabindex="-1">In other words,<br><em>a bond uncovered.</em></h1>
         <div class="story-copy">
           <p class="story-lead">A personal experiment in giving Afaan Oromoo another handwritten form, rooted in Malayalam letterforms.</p>
           <p>This space brings together a redesigned handwritten script, a tree, and small encounters with letters. The script is an experiment to explore, not a replacement for Qubee.</p>
@@ -121,6 +123,7 @@
     </div>
   </dialog>
   <footer class="site-footer"><p>&copy; 2026 Ardhra Sivasankaran. Hand-drawn script and artwork. No copying or AI training.</p></footer>
+  <svg class="stroke-filters" aria-hidden="true" focusable="false"><defs><filter id="subtitle-fine-strokes" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncA type="linear" slope="1.5" intercept="-0.5"/></feComponentTransfer></filter></defs></svg>
   <noscript><p class="noscript-note">The butterfly interactions and letter reference need JavaScript. Enable it to explore the exhibit.</p></noscript>
 </body>
 </html>

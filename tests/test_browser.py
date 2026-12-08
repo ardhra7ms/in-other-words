@@ -54,8 +54,8 @@ class ExhibitTests(unittest.TestCase):
         self.assertTrue(self.page.locator('#letter-note').is_visible())
         self.assertNotIn('A letter, up close', self.page.locator('#letter-note').inner_text())
         card_background = self.page.locator('#letter-note').evaluate('el => getComputedStyle(el).backgroundColor')
-        self.assertEqual(card_background, 'rgb(255, 255, 255)')
-        self.assertEqual(self.page.locator('#note-glyph').evaluate('el => getComputedStyle(el).backgroundColor'), card_background)
+        self.assertEqual(card_background, 'rgb(230, 220, 243)')
+        self.assertEqual(self.page.locator('#note-glyph').evaluate('el => getComputedStyle(el).backgroundColor'), 'rgba(0, 0, 0, 0)')
         self.assertEqual(first.get_attribute('aria-expanded'), 'true')
         self.assertTrue(self.page.locator('#note-audio').is_disabled())
         self.assertEqual(self.page.locator('#note-audio-state').text_content(), '')
@@ -77,7 +77,10 @@ class ExhibitTests(unittest.TestCase):
             'The full letter card must not cover its butterfly',
         )
         self.assertTrue(self.page.locator('#note-audio').is_visible())
-        self.assertLessEqual(self.page.locator('#letter-note').bounding_box()['height'], 180)
+        self.assertLessEqual(self.page.locator('#letter-note').bounding_box()['height'], 145)
+        self.assertEqual(self.page.locator('#letter-note').bounding_box()['width'], 220)
+        self.assertEqual(self.page.locator('#letter-note').evaluate('el => getComputedStyle(el,"::before").filter'), 'none')
+        self.assertEqual(self.page.locator('#letter-note').evaluate('el => getComputedStyle(el,"::before").clipPath'), 'polygon(100% 0px, 100% 100%, 0px 100%)')
         first.focus()
         first.press('Enter')
         self.assertTrue(self.page.locator('.close-note').evaluate('el => el === document.activeElement'))
@@ -247,8 +250,8 @@ class ExhibitTests(unittest.TestCase):
                     self.assertTrue(all(geometry.values()), geometry)
 
     def test_story_pieces_frame_the_paper_in_opposite_orders(self):
-        tree_background = self.page.locator('body').evaluate('el => getComputedStyle(el).backgroundColor')
         self.navigate('story')
+        self.assertIn('repeating-radial-gradient', self.page.locator('body').evaluate('el => getComputedStyle(el).backgroundImage'))
         self.assertEqual(self.page.locator('.story-arrangement').get_attribute('aria-hidden'), 'true')
         for width in [1440, 1920, 1024, 768, 390, 320]:
             with self.subTest(width=width):
@@ -280,7 +283,7 @@ class ExhibitTests(unittest.TestCase):
                     };
                 }''')
                 backgrounds = layout.pop('backgrounds')
-                self.assertEqual(backgrounds, [tree_background] * 4)
+                self.assertEqual(backgrounds, ['rgba(0, 0, 0, 0)'] * 4)
                 self.assertTrue(all(layout.values()), layout)
         self.page.emulate_media(forced_colors='active')
         self.assertFalse(self.page.locator('.story-arrangement').is_visible())
@@ -538,7 +541,9 @@ class ExhibitTests(unittest.TestCase):
                 self.page.set_viewport_size({'width': width, 'height': 1000})
                 self.page.evaluate('document.fonts.ready')
                 subtitle = self.page.locator('#tree-subtitle')
-                self.assertEqual(subtitle.inner_text(), 'Afaan Oromoo in Malayalam')
+                self.page.wait_for_selector('#tree-subtitle[data-ready="true"]')
+                self.assertEqual(subtitle.locator('.subtitle-accessible [lang="en"]').inner_text(), 'Afaan Oromoo in Malayalam')
+                self.assertEqual(subtitle.locator('.subtitle-accessible [lang="ml"]').inner_text(), 'അഫാൻ ഓറോമോ, മലയാളത്തിൽ')
                 self.assertTrue(subtitle.evaluate("el => el.previousElementSibling.id === 'tree-heading' && el.nextElementSibling.classList.contains('intro-copy')"))
                 heading_bounds = self.page.locator('#tree-heading').bounding_box()
                 subtitle_bounds = subtitle.bounding_box()
@@ -548,12 +553,89 @@ class ExhibitTests(unittest.TestCase):
                 content = self.page.locator('#tree-view').text_content()
                 self.assertNotIn('Hover over or select a butterfly to see its letter.', content)
                 self.assertNotIn('Pronunciation recordings to come.', content)
-                self.assertEqual(content.count('Afaan Oromoo in Malayalam'), 1)
+                self.assertEqual(content.count('Afaan Oromoo in Malayalam'), 2)
+
+    def test_selected_design_and_type_are_consistent_across_routes(self):
+        self.assertEqual(self.page.locator('.ink-blot, .ink-definitions').count(), 0)
+        for width in [1512, 768, 390, 320]:
+            self.page.set_viewport_size({'width': width, 'height': 1000})
+            h1_sizes = []
+            for route in ['tree', 'write', 'script', 'story']:
+                self.navigate(route)
+                self.page.evaluate('document.fonts.ready')
+                h1_sizes.append(self.page.locator(f'#{route}-view h1').evaluate('el => getComputedStyle(el).fontSize'))
+                self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (width, route))
+                header = self.page.locator('.site-header')
+                self.assertIn('repeating-radial-gradient', header.evaluate('el => getComputedStyle(el).backgroundImage'))
+                description = self.page.locator('.intro-copy' if route == 'tree' else '.story-lead' if route == 'story' else f'#{route}-view .page-intro p')
+                self.assertEqual(description.evaluate('el => getComputedStyle(el).fontSize'), '16.8px')
+                if route in ['tree', 'story']:
+                    self.assertEqual(self.page.locator('body').evaluate('el => getComputedStyle(el).backgroundColor'), 'rgb(24, 10, 5)')
+                    self.assertIn('repeating-radial-gradient', self.page.locator('body').evaluate('el => getComputedStyle(el).backgroundImage'))
+            self.assertEqual(len(set(h1_sizes)), 1, (width, h1_sizes))
+            self.assertEqual(h1_sizes[0], '96px' if width >= 768 else f'{max(68, width * .18):g}px')
+            self.assertEqual(self.page.locator('#story-heading em').evaluate('''el => {
+                const text = el.firstChild, range = document.createRange();
+                range.setStart(text, text.textContent.lastIndexOf(' ') + 1);
+                range.setEnd(text, text.length);
+                return range.getClientRects().length;
+            }'''), 1)
+        self.assertEqual(self.page.locator('.site-header nav a').first.evaluate('el => getComputedStyle(el).fontSize'), '25px')
+        self.assertEqual(self.page.locator('.typing-guide-content h3').first.evaluate('el => getComputedStyle(el).fontSize'), '25px')
+        self.assertEqual(self.page.locator('#script-heading em').inner_text(), 'Oromoo')
+        self.assertEqual(self.page.locator('#story-heading em').inner_text(), 'a bond uncovered.')
+        self.assertTrue(self.page.locator('.letter-note, .letter-tile').evaluate_all('els => els.every(el => ["borderTopLeftRadius","borderTopRightRadius","borderBottomLeftRadius","borderBottomRightRadius"].every(corner => getComputedStyle(el)[corner] === "5%") && getComputedStyle(el,"::before").content !== "none" && getComputedStyle(el,"::before").pointerEvents === "none")'))
+        self.assertTrue(self.page.locator('.letter-tile').evaluate_all('els => els.every(el => getComputedStyle(el).backgroundColor === "rgba(0, 0, 0, 0)" || getComputedStyle(el).backgroundColor === "rgb(255, 255, 255)" )'))
+
+    def test_subtitle_helix_colours_graphemes_keyboard_pause_and_reduced_motion(self):
+        subtitle = self.page.locator('#tree-subtitle')
+        self.page.wait_for_selector('#tree-subtitle[data-ready="true"]')
+        subtitle.focus()
+        subtitle.press('Enter')
+        self.assertEqual(subtitle.get_attribute('data-paused'), 'true')
+        self.assertEqual(subtitle.get_attribute('aria-label'), 'Resume letter animation')
+        clusters = subtitle.locator('[lang="ml"] .subtitle-glyph').all_text_contents()
+        for cluster in ['ത്തി', 'ഫാ', 'റോ']:
+            self.assertIn(cluster, clusters)
+        self.assertEqual(''.join(clusters), 'അഫാൻഓറോമോ,മലയാളത്തിൽ')
+        self.assertEqual(subtitle.locator('.subtitle-visual').get_attribute('aria-hidden'), 'true')
+        for time, language, neutral in [(1000, 'en', True), (4400, 'en', False), (5400, 'ml', False), (7500, 'ml', True), (12400, 'ml', False), (13200, 'en', False), (15000, 'en', True)]:
+            subtitle.evaluate('(el, time) => el.getAnimations({subtree:true}).forEach(animation => animation.currentTime = time)', time)
+            self.page.evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
+            glyph = subtitle.locator(f'.subtitle-face[lang="{language}"] .subtitle-glyph').first
+            self.assertEqual(glyph.evaluate('el => getComputedStyle(el).webkitTextFillColor'), 'rgb(244, 238, 232)' if neutral else 'rgba(0, 0, 0, 0)', (time, language))
+            self.assertGreater(float(glyph.evaluate('el => getComputedStyle(el).opacity')), 0)
+        subtitle.press('Space')
+        self.assertEqual(subtitle.get_attribute('data-paused'), 'false')
+        self.page.emulate_media(reduced_motion='reduce')
+        self.page.wait_for_function('document.querySelector("#tree-subtitle").disabled')
+        self.assertTrue(subtitle.is_disabled())
+        self.assertTrue(subtitle.locator('.subtitle-glyph').evaluate_all('els => els.every(el => getComputedStyle(el).animationName === "none" && getComputedStyle(el).opacity === "1" && getComputedStyle(el).transform === "none")'))
+
+    def test_typeset_malayalam_uses_real_thin_font_without_filtering_drawings(self):
+        self.page.wait_for_selector('#tree-subtitle[data-ready="true"]')
+        client = self.context.new_cdp_session(self.page)
+        client.send('DOM.enable')
+        client.send('CSS.enable')
+        for route, selector in [('tree', '.subtitle-face[lang="ml"] .subtitle-glyph'), ('write', '.output-placeholder')]:
+            self.navigate(route)
+            self.page.evaluate('document.fonts.ready')
+            root = client.send('DOM.getDocument')['root']['nodeId']
+            node = client.send('DOM.querySelector', {'nodeId': root, 'selector': selector})['nodeId']
+            fonts = client.send('CSS.getPlatformFontsForNode', {'nodeId': node})['fonts']
+            self.assertEqual([font['postScriptName'] for font in fonts], ['Manjari-Thin'])
+            self.assertIn('subtitle-fine-strokes', self.page.locator(selector).first.evaluate('el => getComputedStyle(el).filter'))
+        client.detach()
+        self.navigate('script')
+        self.assertTrue(self.page.locator('.tile-glyph img').evaluate_all('els => els.every(el => getComputedStyle(el).filter === "none")'))
+        self.page.emulate_media(forced_colors='active')
+        self.assertEqual(self.page.locator('.output-placeholder').evaluate('el => getComputedStyle(el).filter'), 'none')
 
     def test_approved_copy_and_noninteractive_invitation(self):
         self.assertEqual(self.page.locator('.wordmark').inner_text(), 'In other words')
         self.assertEqual(' '.join(self.page.locator('#tree-heading').inner_text().split()), 'In other words')
-        self.assertEqual(self.page.locator('.intro-copy').inner_text(), "Languages evolve as they lend and borrow. Here's an attempt to write Afaan Oromoo, an old East African language reimagined in the South Indian Malayalam script.")
+        self.assertEqual(self.page.locator('.intro-copy').inner_text(), "Languages evolve as they lend and borrow.\nHere's Afaan Oromoo, the mouth of the Oromoo people of Ethiopia, reimagined in Malayalam from Southern India.")
+        self.assertEqual(self.page.locator('.intro-copy em').all_text_contents(), ['Afaan Oromoo', 'Malayalam'])
         self.assertEqual(self.page.locator('#motion-toggle').count(), 0)
         self.assertEqual(self.page.locator('.scene-invitation').count(), 0)
         self.assertNotIn('chase a butterfly', self.page.locator('#tree-view').inner_text())
@@ -567,9 +649,9 @@ class ExhibitTests(unittest.TestCase):
             self.assertIn('© 2026 Ardhra Sivasankaran', self.page.locator('.site-footer').inner_text())
         self.navigate('write')
         self.assertNotIn('The old and the new', self.page.locator('#write-view').inner_text())
-        self.assertEqual(self.page.locator('#write-heading').evaluate('el => getComputedStyle(el).color'), 'rgb(41, 33, 46)')
+        self.assertEqual(self.page.locator('#write-heading').evaluate('el => getComputedStyle(el).color'), 'rgb(24, 10, 5)')
         for selector in ['label[for="latin-input"]', '#script-output-heading']:
-            self.assertEqual(self.page.locator(selector).evaluate('el => getComputedStyle(el).color'), 'rgb(166, 0, 255)')
+            self.assertEqual(self.page.locator(selector).evaluate('el => getComputedStyle(el).color'), 'rgb(20, 71, 255)')
         self.assertEqual(self.page.locator('#latin-input').get_attribute('placeholder'), 'Start typing')
         self.assertEqual(self.page.locator('label[for="latin-input"]').inner_text(), 'Latin script')
         self.assertEqual(self.page.locator('#input-help').count(), 0)
@@ -615,12 +697,12 @@ class ExhibitTests(unittest.TestCase):
                 self.page.evaluate('document.fonts.ready')
                 heading = self.page.locator('#tree-heading')
                 self.assertAlmostEqual(float(heading.evaluate('el => parseFloat(getComputedStyle(el).fontSize)')), 96, delta=.01)
-                for selector, property, expected in [('#tree-heading', 'marginBottom', 22 * 1.2), ('.exhibit-subtitle', 'marginBottom', 16 * 1.2), ('.exhibit-bottom', 'marginTop', 24 * 1.2), ('.exhibit-subtitle', 'fontSize', 22), ('.intro-copy', 'fontSize', 15)]:
+                for selector, property, expected in [('#tree-heading', 'marginBottom', 22 * 1.2), ('.exhibit-subtitle', 'marginBottom', 16 * 1.2), ('.exhibit-bottom', 'marginTop', 24 * 1.2), ('.exhibit-subtitle', 'fontSize', 26.4), ('.intro-copy', 'fontSize', 16.8)]:
                     self.assertAlmostEqual(float(self.page.locator(selector).evaluate('(el, key) => parseFloat(getComputedStyle(el)[key])', property)), expected, delta=.01)
                 self.assertAlmostEqual(heading.bounding_box()['y'], height * .43 * .8, delta=1)
                 self.assertAlmostEqual(float(self.page.locator('.exhibit-bottom > a').evaluate('el => parseFloat(getComputedStyle(el).fontSize)')), 14 * 1.2, delta=.01)
                 self.assertEqual(self.page.locator('.exhibit-intro .exhibit-bottom > a').count(), 1)
-                self.page.wait_for_function('document.documentElement.scrollHeight <= innerHeight')
+                self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'), width)
 
     def test_tree_copyright_is_centered_below_content(self):
         for width, height in [(2000, 1200), (1440, 1000), (1000, 900), (390, 844), (320, 640)]:
