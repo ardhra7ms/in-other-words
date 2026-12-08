@@ -183,7 +183,8 @@ function openLetter(entry, button, pin = false, automatic = false) {
   play.disabled = !entry.audio;
   play.setAttribute('aria-label', `Play pronunciation of ${entry.label}`);
   play.onclick = () => playRecording(entry, play, $('#note-audio-error'));
-  $('#note-audio-state').textContent = entry.audio ? 'Recorded pronunciation' : 'Recording to come';
+  $('#note-audio-state').textContent = entry.audio ? 'Recorded pronunciation' : '';
+  $('#note-audio-state').hidden = !entry.audio;
   $('#note-audio-error').textContent = '';
   note.hidden = false;
   positionLetterNote();
@@ -345,7 +346,8 @@ function renderTile(entry, headingLevel) {
   play.disabled = !entry.audio;
   const state = document.createElement('span');
   state.className = 'audio-state';
-  state.textContent = entry.audio ? 'Recorded pronunciation' : 'Recording to come';
+  state.textContent = entry.audio ? 'Recorded pronunciation' : '';
+  state.hidden = !entry.audio;
   const error = document.createElement('p');
   error.className = 'error-message';
   error.setAttribute('role', 'alert');
@@ -389,7 +391,7 @@ function renderWriting() {
     status.textContent = '';
   } else {
     output.textContent = input.value;
-    status.textContent = 'Shown as typed. Script conversion is not set up yet.';
+    status.textContent = 'Shown as typed.';
   }
   updateWritingControls();
   printReady = input.value.trim().length > 0;

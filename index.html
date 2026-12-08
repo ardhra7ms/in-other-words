@@ -7,15 +7,14 @@
   <meta name="description" content="Languages evolve as they lend and borrow. Here's an attempt to write Afaan Oromoo, an old East African language reimagined in the South Indian Malayalam script.">
   <title>In Other Words</title>
   <link rel="icon" href="assets/nib.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=fddc3738520e">
-  <script type="module" src="app.js?v=82b1b339fe16"></script>
+  <link rel="stylesheet" href="styles.css?v=c516f78257f4">
+  <script type="module" src="app.js?v=401d60214933"></script>
 </head>
 <body data-view="tree">
   <a class="skip-link" href="#main">Skip to the exhibit</a>
   <header class="site-header">
-    <a class="wordmark" href="#tree">In other words</a>
+    <a class="wordmark" href="#tree" data-route="tree" aria-label="In other words, home" aria-current="page">In other words</a>
     <nav aria-label="Explore In Other Words">
-      <a href="#tree" data-route="tree" aria-current="page">The tree</a>
       <a href="#write" data-route="write">Write your own</a>
       <a href="#script" data-route="script">The script</a>
       <a href="#story" data-route="story">Behind the letters</a>
@@ -39,7 +38,7 @@
               <div class="letter-note-top"><button type="button" class="close-note" aria-label="Close letter details">&times;</button></div>
               <h2 id="letter-heading" lang="om"></h2>
               <div id="note-glyph" class="note-glyph"></div>
-              <div class="audio-row"><button id="note-audio" class="audio-button" type="button" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zM17 8q5 4 0 8M19 4q9 8 0 16"/></svg><span>Pronunciation</span></button><span id="note-audio-state" class="audio-state">Recording to come</span></div>
+              <div class="audio-row"><button id="note-audio" class="audio-button" type="button" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zM17 8q5 4 0 8M19 4q9 8 0 16"/></svg><span>Pronunciation</span></button><span id="note-audio-state" class="audio-state" hidden></span></div>
               <p id="note-audio-error" class="error-message" role="alert"></p>
             </section>
           </div>

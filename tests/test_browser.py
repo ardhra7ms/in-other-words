@@ -58,7 +58,8 @@ class ExhibitTests(unittest.TestCase):
         self.assertEqual(self.page.locator('#note-glyph').evaluate('el => getComputedStyle(el).backgroundColor'), card_background)
         self.assertEqual(first.get_attribute('aria-expanded'), 'true')
         self.assertTrue(self.page.locator('#note-audio').is_disabled())
-        self.assertEqual(self.page.locator('#note-audio-state').inner_text(), 'Recording to come')
+        self.assertEqual(self.page.locator('#note-audio-state').text_content(), '')
+        self.assertTrue(self.page.locator('#note-audio-state').is_hidden())
         self.assertEqual(first.locator('svg').evaluate("el => getComputedStyle(el).animationPlayState"), 'paused')
         self.page.locator('#letter-note').hover()
         self.assertTrue(self.page.locator('#letter-note').is_visible())
@@ -86,6 +87,35 @@ class ExhibitTests(unittest.TestCase):
         self.page.emulate_media(reduced_motion='reduce')
         self.page.wait_for_function("document.querySelector('#tree-stage').dataset.paused === 'true'")
         self.assertEqual(first.locator('svg').evaluate("el => getComputedStyle(el).animationName"), 'none')
+
+    def test_wordmark_is_the_only_home_link_in_the_header(self):
+        home = self.page.get_by_role('link', name='In other words, home', exact=True)
+        self.assertEqual(self.page.locator('nav a').count(), 3)
+        self.assertEqual(self.page.locator('nav [data-route="tree"]').count(), 0)
+        self.assertEqual(home.get_attribute('aria-current'), 'page')
+        self.assertGreaterEqual(home.bounding_box()['height'], 44)
+        self.navigate('write')
+        self.assertIsNone(home.get_attribute('aria-current'))
+        home.focus()
+        self.page.keyboard.press('Enter')
+        self.page.locator('#tree-view').wait_for(state='visible')
+        self.assertEqual(home.get_attribute('aria-current'), 'page')
+        self.assertTrue(self.page.locator('.tree-art').is_visible())
+        self.assertTrue(self.page.locator('#tree-heading').evaluate('el => el === document.activeElement'))
+
+    def test_no_future_recording_or_conversion_placeholders(self):
+        for route in ['tree', 'write', 'script', 'story']:
+            self.navigate(route)
+            if route == 'tree':
+                self.page.locator('.butterfly').first.focus()
+                self.assertTrue(self.page.locator('#note-audio-state').is_hidden())
+            if route == 'write':
+                self.page.locator('#latin-input').fill('Afaan Oromoo')
+                self.assertEqual(self.page.locator('#writing-status').inner_text(), 'Shown as typed.')
+            text = self.page.locator('body').inner_text().lower()
+            for phrase in ['recording to come', 'coming soon', 'not set up yet']:
+                self.assertNotIn(phrase, text)
+        self.assertTrue(self.page.locator('#script-view .audio-state').evaluate_all('els => els.every(el => el.hidden && !el.textContent)'))
 
     def test_inventory_slots_and_print_reference(self):
         self.navigate('script')
@@ -284,7 +314,7 @@ class ExhibitTests(unittest.TestCase):
     def test_navigation_deep_links_and_local_fonts(self):
         for route in ['write', 'script', 'story', 'tree']:
             self.navigate(route)
-            self.assertEqual(self.page.locator('nav [aria-current="page"]').count(), 1)
+            self.assertEqual(self.page.locator('.site-header [aria-current="page"]').count(), 1)
             focused = '#latin-input' if route == 'write' else f'#{route}-view h1'
             self.assertTrue(self.page.locator(focused).evaluate('el => el === document.activeElement'))
         self.page.goto(BASE_URL + '/#write')
