@@ -31,8 +31,7 @@ body[data-view='story']::selection, body[data-view='story'] ::selection { color:
 .view h1 { font-size: var(--text-h1); }
 .exhibit-intro h1 { background: none; color: var(--ink); -webkit-text-fill-color: currentColor; }
 @supports (background-clip: text) or (-webkit-background-clip: text) {
-  /* Slice one continuous colour strip across the title's wrapped lines. */
-  .title-gradient { background: linear-gradient(90deg, #b833ff, var(--lime)); background-clip: text; -webkit-background-clip: text; color: transparent; -webkit-text-fill-color: transparent; box-decoration-break: slice; -webkit-box-decoration-break: slice; }
+  .exhibit-intro h1 { background: linear-gradient(180deg, #b833ff, var(--lime)); background-clip: text; -webkit-background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }
 }
 .intro-copy, .page-intro p:not(.eyebrow), .story-copy .story-lead { font: 400 var(--text-description)/1.75 var(--sans); }
 .exhibit-bottom { margin-top: 16px; }
@@ -137,7 +136,7 @@ body[data-view='script'] #alphabet-grid > .letter-tile:first-child:not([data-hin
   .title-gradient { background: none; color: CanvasText; -webkit-text-fill-color: CanvasText; }
 }
 @media print {
-  .title-gradient { background: none; color: black; -webkit-text-fill-color: currentColor; }
+  .exhibit-intro h1, .title-gradient { background: none; color: black; -webkit-text-fill-color: currentColor; }
   .speaker-hint { display: none; }
   body[data-view='tree'], body[data-view='story'] { background: white; color: black; --ink: black; }
   .letter-note { background: transparent; }

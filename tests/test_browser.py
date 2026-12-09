@@ -921,60 +921,59 @@ class ExhibitTests(unittest.TestCase):
     def test_landing_gradient_has_readable_selection_and_forced_colors(self):
         heading = self.page.locator('#tree-heading')
         gradient = heading.locator('.title-gradient')
-        background = gradient.evaluate('el => getComputedStyle(el).backgroundImage')
+        background = heading.evaluate('el => getComputedStyle(el).backgroundImage')
         self.assertIn('linear-gradient', background)
         self.assertIn('rgb(184, 51, 255)', background)
         self.assertIn('rgb(173, 255, 0)', background)
-        self.assertIn('90deg', background)
-        self.assertEqual(heading.evaluate('el => getComputedStyle(el).backgroundImage'), 'none')
-        self.assertEqual(gradient.evaluate('el => getComputedStyle(el).boxDecorationBreak'), 'slice')
+        self.assertTrue('180deg' in background or 'linear-gradient(rgb(' in background, background)
+        self.assertEqual(gradient.evaluate('el => getComputedStyle(el).backgroundImage'), 'none')
         self.assertEqual(self.page.locator('#tree-heading em').evaluate('el => getComputedStyle(el).backgroundImage'), 'none')
         for selector in ['#tree-heading', '.title-gradient', '#tree-heading em']:
             self.assertEqual(self.page.locator(selector).evaluate("el => getComputedStyle(el, '::selection').webkitTextFillColor"), 'rgb(255, 255, 255)')
         self.page.emulate_media(forced_colors='active')
+        self.assertEqual(heading.evaluate('el => getComputedStyle(el).backgroundImage'), 'none')
         self.assertEqual(gradient.evaluate('el => getComputedStyle(el).backgroundImage'), 'none')
         self.assertNotEqual(gradient.evaluate('el => getComputedStyle(el).webkitTextFillColor'), 'rgba(0, 0, 0, 0)')
+        self.page.emulate_media(forced_colors='none', media='print')
+        self.assertEqual(heading.evaluate('el => getComputedStyle(el).backgroundImage'), 'none')
+        self.assertEqual(gradient.evaluate('el => getComputedStyle(el).webkitTextFillColor'), 'rgb(0, 0, 0)')
 
-    def test_title_gradient_colours_continue_in_reading_order_across_line_break(self):
+    def test_title_gradient_is_one_vertical_sweep_across_both_lines(self):
         self.page.evaluate('document.body.style.background = "black"')
         for width in [1440, 700, 390, 320]:
             with self.subTest(width=width):
                 self.page.set_viewport_size({'width':width, 'height':1000})
                 self.page.evaluate('document.fonts.ready')
                 heading = self.page.locator('#tree-heading')
-                boxes = heading.evaluate('''el => {
-                    const origin = el.getBoundingClientRect();
-                    const run = el.querySelector('.title-gradient');
-                    return [[run.firstChild,0,2],[run.firstChild,3,8],[run.querySelector('em').firstChild,0,5]].map(([node,start,end]) => {
-                        const range = document.createRange(); range.setStart(node,start); range.setEnd(node,end);
-                        const box = range.getBoundingClientRect();
-                        return {x:box.x-origin.x,y:box.y-origin.y,width:box.width,height:box.height};
-                    });
-                }''')
                 encoded = base64.b64encode(heading.screenshot()).decode()
-                colours = self.page.evaluate('''async ({encoded,boxes}) => {
+                colours = self.page.evaluate('''async encoded => {
                     const image = new Image(); image.src = `data:image/png;base64,${encoded}`; await image.decode();
                     const canvas = document.createElement('canvas'); canvas.width=image.width; canvas.height=image.height;
                     const context=canvas.getContext('2d'); context.drawImage(image,0,0);
                     const pixels=context.getImageData(0,0,image.width,image.height).data;
-                    return boxes.map(box => {
-                        const bands=[[],[],[]];
-                        for(let y=Math.max(0,Math.floor(box.y));y<Math.min(image.height,Math.ceil(box.y+box.height));y++) {
-                            for(let x=Math.max(0,Math.floor(box.x));x<Math.min(image.width,Math.ceil(box.x+box.width));x++) {
-                                const index=(y*image.width+x)*4;
-                                const [r,g,b]=pixels.slice(index,index+3);
-                                if(Math.max(r,g,b)<120) continue;
-                                const band=Math.min(2,Math.max(0,Math.floor((x-box.x)/box.width*3)));
-                                bands[band].push((g-b)/(r+g+b));
-                            }
+                    const rows=[];
+                    for(let y=0;y<image.height;y++) {
+                        const values=[];
+                        for(let x=0;x<image.width;x++) {
+                            const index=(y*image.width+x)*4;
+                            const [r,g,b]=pixels.slice(index,index+3);
+                            if(Math.max(r,g,b)<120) continue;
+                            values.push((g-b)/(r+g+b));
                         }
-                        return bands.map(values => values.reduce((sum,value)=>sum+value,0)/values.length);
-                    });
-                }''', {'encoded':encoded, 'boxes':boxes})
-                means = [sum(bands)/3 for bands in colours]
-                self.assertLess(means[0], means[1] - .1, colours)
-                self.assertLess(means[1], means[2] - .1, colours)
-                self.assertLess(colours[1][-1], colours[2][0], colours)
+                        if(values.length>=20) rows.push({
+                            mean:values.reduce((sum,value)=>sum+value,0)/values.length,
+                            spread:Math.max(...values)-Math.min(...values)
+                        });
+                    }
+                    return rows;
+                }''', encoded)
+                self.assertGreater(len(colours), 20)
+                self.assertLess(colours[0]['mean'], -.15)
+                self.assertGreater(colours[-1]['mean'], .35)
+                for row in colours:
+                    self.assertLess(row['spread'], .025, row)
+                for previous, current in zip(colours, colours[1:]):
+                    self.assertLessEqual(previous['mean'], current['mean'] + .01)
 
     def test_selected_landing_type_spacing_and_raised_left_content(self):
         for width, height in [(1440, 900), (1512, 800), (1512, 982)]:
