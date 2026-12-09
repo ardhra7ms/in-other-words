@@ -48,6 +48,9 @@ class ExhibitTests(unittest.TestCase):
         self.page.locator(f'[data-route="{name}"]').click()
         self.page.locator(f'#{name}-view').wait_for(state='visible')
 
+    def wait_for_home_icon(self, name):
+        self.page.wait_for_function('(name) => getComputedStyle(document.querySelector(".home-art-" + name)).opacity === "1"', arg=name)
+
     def test_hover_keyboard_dismissal_and_motion(self):
         first = self.page.locator('.butterfly').first
         tree_before = self.page.locator('.tree-art').bounding_box()
@@ -127,17 +130,78 @@ class ExhibitTests(unittest.TestCase):
         self.assertEqual(self.page.locator('nav [data-route="tree"]').count(), 0)
         self.assertEqual(home.get_attribute('aria-current'), 'page')
         self.assertGreaterEqual(home.bounding_box()['height'], 44)
-        self.assertEqual(home.locator('.home-art').get_attribute('viewBox'), '294 338 114 121')
-        self.assertEqual(home.locator('.home-art image').get_attribute('href'), 'assets/tree.png')
-        self.assertEqual(home.locator('.home-art').get_attribute('aria-hidden'), 'true')
+        self.assertEqual(home.locator('.home-art-leaf').get_attribute('viewBox'), '294 338 114 121')
+        self.assertEqual(home.locator('.home-art-swirl').get_attribute('viewBox'), '165 225 68 67')
+        self.assertEqual(home.locator('image').evaluate_all('els => els.map(el => el.getAttribute("href"))'), ['assets/tree.png'] * 2)
+        self.assertTrue(home.locator('svg').evaluate_all('els => els.every(el => el.getAttribute("aria-hidden") === "true" && el.getAttribute("focusable") === "false")'))
         self.navigate('write')
         self.assertIsNone(home.get_attribute('aria-current'))
         home.focus()
+        self.page.keyboard.press('Shift+Tab')
+        self.page.keyboard.press('Tab')
+        self.assertTrue(home.evaluate('el => el.matches(":focus-visible")'))
+        self.wait_for_home_icon('swirl')
         self.page.keyboard.press('Enter')
         self.page.locator('#tree-view').wait_for(state='visible')
         self.assertEqual(home.get_attribute('aria-current'), 'page')
         self.assertTrue(self.page.locator('.tree-art').is_visible())
         self.assertTrue(self.page.locator('#tree-heading').evaluate('el => el === document.activeElement'))
+        self.wait_for_home_icon('leaf')
+
+    def test_home_logo_hover_reverses_without_shifting_header(self):
+        home = self.page.locator('.wordmark')
+        swirl = self.page.locator('.home-art-swirl')
+        self.page.evaluate('document.fonts.ready')
+        self.wait_for_home_icon('leaf')
+        bounds = home.bounding_box()
+        home.hover()
+        durations = swirl.evaluate('''el => {
+            const animations = el.getAnimations();
+            animations.forEach(animation => {animation.pause(); animation.currentTime = 120});
+            return animations.map(animation => animation.effect.getTiming().duration);
+        }''')
+        self.assertIn(320, durations)
+        self.page.evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
+        opacity = float(swirl.evaluate('el => getComputedStyle(el).opacity'))
+        self.assertGreater(opacity, 0)
+        self.assertLess(opacity, 1)
+        swirl.evaluate('el => el.getAnimations().forEach(animation => animation.play())')
+        self.wait_for_home_icon('swirl')
+        self.assertEqual(home.bounding_box(), bounds)
+        self.assertEqual(home.inner_text(), 'In other words')
+        self.page.mouse.move(700, 300)
+        self.wait_for_home_icon('leaf')
+        self.assertEqual(home.bounding_box(), bounds)
+
+    def test_home_logo_reduced_motion_and_forced_colors(self):
+        home = self.page.locator('.wordmark')
+        swirl = self.page.locator('.home-art-swirl')
+        self.page.emulate_media(reduced_motion='reduce')
+        home.hover()
+        self.wait_for_home_icon('swirl')
+        self.assertEqual(swirl.evaluate('el => getComputedStyle(el).transitionDuration'), '0s')
+        self.assertEqual(swirl.evaluate('el => el.getAnimations().length'), 0)
+        self.page.mouse.move(700, 300)
+        self.wait_for_home_icon('leaf')
+        self.page.emulate_media(forced_colors='active')
+        self.page.keyboard.press('Tab')
+        self.page.keyboard.press('Tab')
+        self.assertTrue(home.evaluate('el => el.matches(":focus-visible") && getComputedStyle(el).outlineStyle !== "none"'))
+
+    def test_home_logo_stays_leaf_on_touch(self):
+        context = self.browser.new_context(viewport={'width':320, 'height':750}, is_mobile=True, has_touch=True)
+        try:
+            page = context.new_page()
+            page.on('pageerror', lambda error: self.errors.append(str(error)))
+            page.goto(BASE_URL + '/#script')
+            page.locator('.home-mark').wait_for()
+            page.get_by_role('link', name='In other words, home').tap()
+            page.wait_for_function('document.body.dataset.view === "tree"')
+            self.assertEqual(page.locator('.home-art-leaf').evaluate('el => getComputedStyle(el).opacity'), '1')
+            self.assertEqual(page.locator('.home-mark').bounding_box()['width'], 44)
+            page.wait_for_function('document.documentElement.scrollWidth <= innerWidth')
+        finally:
+            context.close()
 
     def test_no_future_recording_or_conversion_placeholders(self):
         for route in ['tree', 'write', 'script', 'story']:
@@ -842,17 +906,61 @@ class ExhibitTests(unittest.TestCase):
 
     def test_landing_gradient_has_readable_selection_and_forced_colors(self):
         heading = self.page.locator('#tree-heading')
-        background = heading.evaluate('el => getComputedStyle(el).backgroundImage')
+        gradient = heading.locator('.title-gradient')
+        background = gradient.evaluate('el => getComputedStyle(el).backgroundImage')
         self.assertIn('linear-gradient', background)
         self.assertIn('rgb(184, 51, 255)', background)
         self.assertIn('rgb(173, 255, 0)', background)
-        self.assertIn('145deg', background)
+        self.assertIn('90deg', background)
+        self.assertEqual(heading.evaluate('el => getComputedStyle(el).backgroundImage'), 'none')
+        self.assertEqual(gradient.evaluate('el => getComputedStyle(el).boxDecorationBreak'), 'slice')
         self.assertEqual(self.page.locator('#tree-heading em').evaluate('el => getComputedStyle(el).backgroundImage'), 'none')
-        for selector in ['#tree-heading', '#tree-heading em']:
+        for selector in ['#tree-heading', '.title-gradient', '#tree-heading em']:
             self.assertEqual(self.page.locator(selector).evaluate("el => getComputedStyle(el, '::selection').webkitTextFillColor"), 'rgb(255, 255, 255)')
         self.page.emulate_media(forced_colors='active')
-        self.assertEqual(heading.evaluate('el => getComputedStyle(el).backgroundImage'), 'none')
-        self.assertNotEqual(heading.evaluate('el => getComputedStyle(el).webkitTextFillColor'), 'rgba(0, 0, 0, 0)')
+        self.assertEqual(gradient.evaluate('el => getComputedStyle(el).backgroundImage'), 'none')
+        self.assertNotEqual(gradient.evaluate('el => getComputedStyle(el).webkitTextFillColor'), 'rgba(0, 0, 0, 0)')
+
+    def test_title_gradient_colours_continue_in_reading_order_across_line_break(self):
+        self.page.evaluate('document.body.style.background = "black"')
+        for width in [1440, 700, 390, 320]:
+            with self.subTest(width=width):
+                self.page.set_viewport_size({'width':width, 'height':1000})
+                self.page.evaluate('document.fonts.ready')
+                heading = self.page.locator('#tree-heading')
+                boxes = heading.evaluate('''el => {
+                    const origin = el.getBoundingClientRect();
+                    const run = el.querySelector('.title-gradient');
+                    return [[run.firstChild,0,2],[run.firstChild,3,8],[run.querySelector('em').firstChild,0,5]].map(([node,start,end]) => {
+                        const range = document.createRange(); range.setStart(node,start); range.setEnd(node,end);
+                        const box = range.getBoundingClientRect();
+                        return {x:box.x-origin.x,y:box.y-origin.y,width:box.width,height:box.height};
+                    });
+                }''')
+                encoded = base64.b64encode(heading.screenshot()).decode()
+                colours = self.page.evaluate('''async ({encoded,boxes}) => {
+                    const image = new Image(); image.src = `data:image/png;base64,${encoded}`; await image.decode();
+                    const canvas = document.createElement('canvas'); canvas.width=image.width; canvas.height=image.height;
+                    const context=canvas.getContext('2d'); context.drawImage(image,0,0);
+                    const pixels=context.getImageData(0,0,image.width,image.height).data;
+                    return boxes.map(box => {
+                        const bands=[[],[],[]];
+                        for(let y=Math.max(0,Math.floor(box.y));y<Math.min(image.height,Math.ceil(box.y+box.height));y++) {
+                            for(let x=Math.max(0,Math.floor(box.x));x<Math.min(image.width,Math.ceil(box.x+box.width));x++) {
+                                const index=(y*image.width+x)*4;
+                                const [r,g,b]=pixels.slice(index,index+3);
+                                if(Math.max(r,g,b)<120) continue;
+                                const band=Math.min(2,Math.max(0,Math.floor((x-box.x)/box.width*3)));
+                                bands[band].push((g-b)/(r+g+b));
+                            }
+                        }
+                        return bands.map(values => values.reduce((sum,value)=>sum+value,0)/values.length);
+                    });
+                }''', {'encoded':encoded, 'boxes':boxes})
+                means = [sum(bands)/3 for bands in colours]
+                self.assertLess(means[0], means[1] - .1, colours)
+                self.assertLess(means[1], means[2] - .1, colours)
+                self.assertLess(colours[1][-1], colours[2][0], colours)
 
     def test_selected_landing_type_spacing_and_raised_left_content(self):
         for width, height in [(1440, 900), (1512, 800), (1512, 982)]:
