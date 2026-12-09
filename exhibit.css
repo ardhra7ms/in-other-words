@@ -35,9 +35,11 @@ body[data-view='story']::selection, body[data-view='story'] ::selection { color:
   .title-gradient { background: linear-gradient(90deg, #b833ff, var(--lime)); background-clip: text; -webkit-background-clip: text; color: transparent; -webkit-text-fill-color: transparent; box-decoration-break: slice; -webkit-box-decoration-break: slice; }
 }
 .intro-copy, .page-intro p:not(.eyebrow), .story-copy .story-lead { font: 400 var(--text-description)/1.75 var(--sans); }
-.exhibit-bottom > a { font-size: var(--text-description); background: transparent; border-color: #f4eee880; }
+.exhibit-bottom { margin-top: 16px; }
+.exhibit-bottom > a { font-size: 14px; gap: 12px; background: transparent; }
 .exhibit-bottom > a:hover { text-decoration: none; }
-.exhibit-bottom > a:is(:hover, :focus-visible) .alphabet-link-label { text-decoration: underline; text-underline-offset: 5px; }
+.exhibit-bottom .alphabet-link-label { text-decoration: underline; text-underline-offset: 5px; }
+.exhibit-bottom > a > [aria-hidden='true'] { font-size: var(--text-description); }
 .alphabet-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin-bottom: 16px; }
 .alphabet-toolbar .alphabet-heading { margin: 0; }
 .alphabet-toolbar .outlined-action { font-size: var(--text-description); }

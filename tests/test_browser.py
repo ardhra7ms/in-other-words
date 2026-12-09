@@ -712,15 +712,29 @@ class ExhibitTests(unittest.TestCase):
         self.page.emulate_media(reduced_motion='reduce')
         self.assertEqual(first.evaluate('el => getComputedStyle(el).animationName'), 'none')
 
-    def test_chart_print_button_and_border_only_alphabet_link(self):
+    def test_chart_print_button_and_small_underlined_script_link(self):
         link = self.page.locator('.exhibit-bottom > a')
-        self.assertEqual(link.evaluate('el => getComputedStyle(el).borderTopWidth'), '1px')
+        self.assertEqual(link.locator('.alphabet-link-label').inner_text(), 'See the script')
+        self.assertEqual(link.evaluate('el => getComputedStyle(el).fontSize'), '14px')
+        self.assertEqual(link.evaluate('el => getComputedStyle(el).borderTopWidth'), '0px')
+        self.assertEqual(link.evaluate('el => getComputedStyle(el).paddingLeft'), '0px')
+        self.assertGreaterEqual(link.bounding_box()['height'], 44)
         self.assertEqual(link.evaluate('el => getComputedStyle(el).backgroundColor'), 'rgba(0, 0, 0, 0)')
+        label = link.locator('.alphabet-link-label')
+        self.assertEqual(label.evaluate('el => getComputedStyle(el).textDecorationLine'), 'underline')
+        arrow = link.locator('[aria-hidden="true"]')
+        self.assertEqual(arrow.inner_text(), '↗')
+        self.assertEqual(arrow.evaluate('el => getComputedStyle(el).fontSize'), '16.8px')
+        self.assertEqual(arrow.evaluate('el => getComputedStyle(el).borderTopWidth'), '0px')
+        self.assertEqual(arrow.evaluate('el => getComputedStyle(el).borderTopLeftRadius'), '0px')
         link.hover()
         self.assertEqual(link.evaluate('el => getComputedStyle(el).textDecorationLine'), 'none')
         self.assertEqual(link.locator('.alphabet-link-label').evaluate('el => getComputedStyle(el).textDecorationLine'), 'underline')
         self.assertEqual(link.locator('[aria-hidden="true"]').evaluate('el => getComputedStyle(el).textDecorationLine'), 'none')
-        link.click()
+        self.page.keyboard.press('Tab')
+        link.focus()
+        self.assertTrue(link.evaluate('el => el.matches(":focus-visible") && getComputedStyle(el).outlineStyle !== "none"'))
+        link.press('Enter')
         self.page.locator('#script-view').wait_for(state='visible')
         for width in [1512, 390, 320]:
             self.page.set_viewport_size({'width':width, 'height':1000})
@@ -865,7 +879,7 @@ class ExhibitTests(unittest.TestCase):
         self.assertEqual(self.page.locator('#motion-toggle').count(), 0)
         self.assertEqual(self.page.locator('.scene-invitation').count(), 0)
         self.assertNotIn('chase a butterfly', self.page.locator('#tree-view').inner_text())
-        self.assertIn('The Oromoo alphabet', self.page.locator('.exhibit-bottom > a').inner_text())
+        self.assertIn('See the script', self.page.locator('.exhibit-bottom > a').inner_text())
         self.assertIn('cursor-pen-v4.png', self.page.locator('body').evaluate('el => getComputedStyle(el).cursor'))
         for selector in ['nav a', '.butterfly']:
             self.assertEqual(self.page.locator(selector).first.evaluate('el => getComputedStyle(el).cursor'), 'pointer')
@@ -969,10 +983,10 @@ class ExhibitTests(unittest.TestCase):
                 self.page.evaluate('document.fonts.ready')
                 heading = self.page.locator('#tree-heading')
                 self.assertAlmostEqual(float(heading.evaluate('el => parseFloat(getComputedStyle(el).fontSize)')), 96, delta=.01)
-                for selector, property, expected in [('#tree-heading', 'marginBottom', 22 * 1.2), ('.exhibit-subtitle', 'marginBottom', 16 * 1.2), ('.exhibit-bottom', 'marginTop', 24 * 1.2), ('.exhibit-subtitle', 'fontSize', 26.4), ('.intro-copy', 'fontSize', 16.8)]:
+                for selector, property, expected in [('#tree-heading', 'marginBottom', 22 * 1.2), ('.exhibit-subtitle', 'marginBottom', 16 * 1.2), ('.exhibit-bottom', 'marginTop', 16), ('.exhibit-subtitle', 'fontSize', 26.4), ('.intro-copy', 'fontSize', 16.8)]:
                     self.assertAlmostEqual(float(self.page.locator(selector).evaluate('(el, key) => parseFloat(getComputedStyle(el)[key])', property)), expected, delta=.01)
                 self.assertAlmostEqual(heading.bounding_box()['y'], height * .43 * .8, delta=1)
-                self.assertAlmostEqual(float(self.page.locator('.exhibit-bottom > a').evaluate('el => parseFloat(getComputedStyle(el).fontSize)')), 14 * 1.2, delta=.01)
+                self.assertAlmostEqual(float(self.page.locator('.exhibit-bottom > a').evaluate('el => parseFloat(getComputedStyle(el).fontSize)')), 14, delta=.01)
                 self.assertEqual(self.page.locator('.exhibit-intro .exhibit-bottom > a').count(), 1)
                 self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'), width)
 
