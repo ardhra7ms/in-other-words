@@ -31,7 +31,7 @@ body[data-view='story']::selection, body[data-view='story'] ::selection { color:
 .view h1 { font-size: var(--text-h1); }
 .exhibit-intro h1 { background: none; color: var(--ink); -webkit-text-fill-color: currentColor; }
 @supports (background-clip: text) or (-webkit-background-clip: text) {
-  .exhibit-intro h1 { background: linear-gradient(180deg, #b833ff, var(--lime)); background-clip: text; -webkit-background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }
+  .title-gradient { background: linear-gradient(110deg, #b833ff, var(--lime)); background-clip: text; -webkit-background-clip: text; color: transparent; -webkit-text-fill-color: transparent; box-decoration-break: slice; -webkit-box-decoration-break: slice; }
 }
 .intro-copy, .page-intro p:not(.eyebrow), .story-copy .story-lead { font: 400 var(--text-description)/1.75 var(--sans); }
 .exhibit-bottom { margin-top: 16px; }
