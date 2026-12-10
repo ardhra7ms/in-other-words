@@ -31,6 +31,7 @@ body[data-view='story']::selection, body[data-view='story'] ::selection { color:
 .site-header nav a { font-size: var(--text-description); }
 .typing-guide-content h3 { font-size: var(--text-h3); }
 .view h1 { font-size: var(--text-h1); }
+.inner-view { --text-h1: clamp(48px, 13.5vw, 72px); }
 .inner-view h1 { line-height: .9; letter-spacing: -.055em; }
 .inner-view h1 em { font-weight: 400; }
 .alphabet-heading, .letter-section > h2, .variants-section > h2 { font-size: var(--text-h2); }
@@ -63,11 +64,11 @@ body[data-view='story']::selection, body[data-view='story'] ::selection { color:
 .letter-note::before { content: ''; position: absolute; top: 0; left: 0; width: 14px; height: 14px; background: #b8aac4; clip-path: polygon(100% 0, 100% 100%, 0 100%); pointer-events: none; }
 .letter-tile .audio-button { min-width: 44px; justify-content: center; color: #1447ff; }
 .script-reference { position: relative; }
-.speaker-hint { position: absolute; right: calc(100% + 12px); transform: translateY(-50%); z-index: 1; display: flex; align-items: center; gap: 6px; width: 112px; padding: 6px 4px 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font-size: var(--text-small); line-height: 1.5; }
+.speaker-hint { position: absolute; right: calc(100% + 12px); transform: translateY(-50%); z-index: 1; width: 112px; padding: 6px 28px 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font-size: var(--text-small); line-height: 1.5; }
 .speaker-hint::before, .speaker-hint::after { content: ''; position: absolute; left: 100%; top: 50%; transform: translateY(-50%); width: 0; height: 0; pointer-events: none; }
 .speaker-hint::before { border-block: 7px solid transparent; border-left: var(--hint-needle, 30px) solid var(--line); }
 .speaker-hint::after { left: calc(100% - 1px); border-block: 6px solid transparent; border-left: calc(var(--hint-needle, 30px) - 1px) solid var(--surface); }
-.close-speaker-hint { display: grid; place-items: center; flex: 0 0 24px; width: 24px; min-height: 24px; padding: 0; border: 0; background: transparent; font-size: 18px; line-height: 1; }
+.close-speaker-hint { position: absolute; top: 2px; right: 2px; display: grid; place-items: center; width: 24px; min-height: 24px; padding: 0; border: 0; background: transparent; font-size: 18px; line-height: 1; }
 body[data-view='script'] #alphabet-grid > .letter-tile:first-child:not([data-hint-dismissed]) .audio-button svg { animation: speaker-introduction 1.5s ease-in-out 10; transform-origin: center; }
 #alphabet-grid > .letter-tile:first-child .audio-button:hover svg { animation-play-state: paused; }
 @keyframes speaker-introduction { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }

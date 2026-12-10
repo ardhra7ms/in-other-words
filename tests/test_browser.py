@@ -727,7 +727,9 @@ class ExhibitTests(unittest.TestCase):
                 if route in ['tree', 'story']:
                     self.assertEqual(self.page.locator('body').evaluate('el => getComputedStyle(el).backgroundColor'), 'rgb(24, 10, 5)')
                     self.assertIn('repeating-radial-gradient', self.page.locator('body').evaluate('el => getComputedStyle(el).backgroundImage'))
-            self.assertEqual(len(set(h1_sizes)), 1, (width, h1_sizes))
+            self.assertEqual(h1_sizes[1], h1_sizes[2], (width, h1_sizes))
+            self.assertEqual(h1_sizes[0], h1_sizes[3], (width, h1_sizes))
+            self.assertLess(float(h1_sizes[1][:-2]), float(h1_sizes[0][:-2]))
             self.assertEqual(h1_sizes[0], '96px' if width >= 768 else f'{max(68, width * .18):g}px')
             self.assertEqual(self.page.locator('#story-heading em').evaluate('''el => {
                 const text = el.firstChild, range = document.createRange();
@@ -848,16 +850,27 @@ class ExhibitTests(unittest.TestCase):
             self.assertTrue(self.page.locator('#print-script').evaluate('el => el.parentElement.classList.contains("alphabet-toolbar")'))
             self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
 
-    def test_script_description_and_title_typography_match_the_homepage(self):
+    def test_script_description_and_smaller_shared_page_titles(self):
         home = self.page.locator('#tree-heading')
-        properties = ['fontSize', 'fontFamily', 'fontWeight', 'letterSpacing', 'lineHeight']
+        properties = ['fontFamily', 'fontWeight']
         expected = home.evaluate('(el,keys)=>Object.fromEntries(keys.map(key=>[key,getComputedStyle(el)[key]]))', properties)
         italic_weight = home.locator('em').evaluate('el=>getComputedStyle(el).fontWeight')
-        for route in ['write', 'script']:
-            self.navigate(route)
-            heading = self.page.locator(f'#{route}-heading')
-            self.assertEqual(heading.evaluate('(el,keys)=>Object.fromEntries(keys.map(key=>[key,getComputedStyle(el)[key]]))', properties), expected)
-            self.assertEqual(heading.locator('em').evaluate('el=>getComputedStyle(el).fontWeight'), italic_weight)
+        for width in [1440, 768, 390, 320]:
+            self.page.set_viewport_size({'width':width, 'height':1000})
+            home_size = home.evaluate('el=>parseFloat(getComputedStyle(el).fontSize)')
+            sizes = []
+            for route in ['write', 'script']:
+                self.navigate(route)
+                heading = self.page.locator(f'#{route}-heading')
+                self.assertEqual(heading.evaluate('(el,keys)=>Object.fromEntries(keys.map(key=>[key,getComputedStyle(el)[key]]))', properties), expected)
+                self.assertEqual(heading.locator('em').evaluate('el=>getComputedStyle(el).fontWeight'), italic_weight)
+                size = heading.evaluate('el=>parseFloat(getComputedStyle(el).fontSize)')
+                sizes.append(size)
+                self.assertLessEqual(size, home_size * .8)
+                self.assertGreaterEqual(size, 48)
+                self.assertAlmostEqual(heading.evaluate('el=>parseFloat(getComputedStyle(el).lineHeight)') / size, .9, places=3)
+                self.assertAlmostEqual(heading.evaluate('el=>parseFloat(getComputedStyle(el).letterSpacing)') / size, -.055, places=3)
+            self.assertEqual(sizes[0], sizes[1])
         description = self.page.locator('.script-intro p')
         self.assertEqual(description.inner_text(), 'Afaan Oromoo in Latin letters, alongside its new Malayalam form.\nSee the letters here, then write something of your own.')
         self.assertEqual(description.locator('em').all_text_contents(), ['Afaan Oromoo', 'Malayalam'])
@@ -878,6 +891,9 @@ class ExhibitTests(unittest.TestCase):
             self.page.evaluate('document.fonts.ready')
             self.page.evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
             bounds = hint.bounding_box()
+            close_bounds = hint.get_by_role('button', name='Close pronunciation hint').bounding_box()
+            self.assertAlmostEqual(close_bounds['y'] - bounds['y'], 3, delta=1)
+            self.assertAlmostEqual(bounds['x'] + bounds['width'] - close_bounds['x'] - close_bounds['width'], 3, delta=1)
             self.assertEqual(hint.locator('#speaker-hint-text').evaluate('el => getComputedStyle(el).fontSize'), self.page.locator('#print-script').evaluate('el => getComputedStyle(el).fontSize'))
             icon = first.locator('svg').bounding_box()
             grid = self.page.locator('#alphabet-grid').bounding_box()
