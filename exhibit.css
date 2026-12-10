@@ -31,9 +31,8 @@ body[data-view='story']::selection, body[data-view='story'] ::selection { color:
 .site-header nav a { font-size: var(--text-description); }
 .typing-guide-content h3 { font-size: var(--text-h3); }
 .view h1 { font-size: var(--text-h1); }
-.inner-view { --text-h1: clamp(48px, 13.5vw, 72px); }
-.inner-view h1 { line-height: .9; letter-spacing: -.055em; }
-.inner-view h1 em { font-weight: 400; }
+.view .page-title { font: 500 var(--text-h1)/.9 var(--serif); letter-spacing: -.055em; }
+.page-title em { font-weight: 400; }
 .alphabet-heading, .letter-section > h2, .variants-section > h2 { font-size: var(--text-h2); }
 .exhibit-intro h1 { background: none; color: var(--ink); -webkit-text-fill-color: currentColor; }
 @supports (background-clip: text) or (-webkit-background-clip: text) {

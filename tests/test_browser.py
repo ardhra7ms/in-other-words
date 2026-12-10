@@ -727,9 +727,7 @@ class ExhibitTests(unittest.TestCase):
                 if route in ['tree', 'story']:
                     self.assertEqual(self.page.locator('body').evaluate('el => getComputedStyle(el).backgroundColor'), 'rgb(24, 10, 5)')
                     self.assertIn('repeating-radial-gradient', self.page.locator('body').evaluate('el => getComputedStyle(el).backgroundImage'))
-            self.assertEqual(h1_sizes[1], h1_sizes[2], (width, h1_sizes))
-            self.assertEqual(h1_sizes[0], h1_sizes[3], (width, h1_sizes))
-            self.assertLess(float(h1_sizes[1][:-2]), float(h1_sizes[0][:-2]))
+            self.assertEqual(len(set(h1_sizes)), 1, (width, h1_sizes))
             self.assertEqual(h1_sizes[0], '96px' if width >= 768 else f'{max(68, width * .18):g}px')
             self.assertEqual(self.page.locator('#story-heading em').evaluate('''el => {
                 const text = el.firstChild, range = document.createRange();
@@ -850,33 +848,55 @@ class ExhibitTests(unittest.TestCase):
             self.assertTrue(self.page.locator('#print-script').evaluate('el => el.parentElement.classList.contains("alphabet-toolbar")'))
             self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
 
-    def test_script_description_and_smaller_shared_page_titles(self):
+    def test_script_description_and_shared_title_typography(self):
         home = self.page.locator('#tree-heading')
-        properties = ['fontFamily', 'fontWeight']
-        expected = home.evaluate('(el,keys)=>Object.fromEntries(keys.map(key=>[key,getComputedStyle(el)[key]]))', properties)
+        properties = ['fontSize', 'fontFamily', 'fontWeight', 'letterSpacing', 'lineHeight']
         italic_weight = home.locator('em').evaluate('el=>getComputedStyle(el).fontWeight')
-        for width in [1440, 768, 390, 320]:
+        for width in [1440, 1366, 1220, 768, 390, 320]:
             self.page.set_viewport_size({'width':width, 'height':1000})
-            home_size = home.evaluate('el=>parseFloat(getComputedStyle(el).fontSize)')
-            sizes = []
+            expected = home.evaluate('(el,keys)=>Object.fromEntries(keys.map(key=>[key,getComputedStyle(el)[key]]))', properties)
             for route in ['write', 'script']:
                 self.navigate(route)
                 heading = self.page.locator(f'#{route}-heading')
                 self.assertEqual(heading.evaluate('(el,keys)=>Object.fromEntries(keys.map(key=>[key,getComputedStyle(el)[key]]))', properties), expected)
                 self.assertEqual(heading.locator('em').evaluate('el=>getComputedStyle(el).fontWeight'), italic_weight)
-                size = heading.evaluate('el=>parseFloat(getComputedStyle(el).fontSize)')
-                sizes.append(size)
-                self.assertLessEqual(size, home_size * .8)
-                self.assertGreaterEqual(size, 48)
-                self.assertAlmostEqual(heading.evaluate('el=>parseFloat(getComputedStyle(el).lineHeight)') / size, .9, places=3)
-                self.assertAlmostEqual(heading.evaluate('el=>parseFloat(getComputedStyle(el).letterSpacing)') / size, -.055, places=3)
-            self.assertEqual(sizes[0], sizes[1])
         description = self.page.locator('.script-intro p')
         self.assertEqual(description.inner_text(), 'Afaan Oromoo in Latin letters, alongside its new Malayalam form.\nSee the letters here, then write something of your own.')
         self.assertEqual(description.locator('em').all_text_contents(), ['Afaan Oromoo', 'Malayalam'])
         self.assertEqual(description.locator('br').count(), 1)
         self.assertTrue(description.locator('em').evaluate_all('nodes=>nodes.every(el=>getComputedStyle(el).fontStyle==="italic")'))
         self.assertEqual(self.page.locator('#script-view h2').evaluate_all('nodes=>[...new Set(nodes.map(el=>getComputedStyle(el).fontSize))]'), ['28px'])
+
+    def test_title_reference_glyphs_render_identically_at_both_pixel_densities(self):
+        for density in [1, 2]:
+            with self.browser.new_context(viewport={'width':1366, 'height':900}, device_scale_factor=density) as context:
+                page = context.new_page()
+                page.on('pageerror', lambda error: self.errors.append(str(error)))
+                page.goto(BASE_URL)
+                page.wait_for_function("document.querySelectorAll('.butterfly').length === 36")
+                page.evaluate('document.fonts.ready')
+                for width in [1366, 390]:
+                    page.set_viewport_size({'width':width, 'height':900})
+                    for italic in [False, True]:
+                        references = []
+                        for route in ['tree', 'script', 'write']:
+                            page.locator(f'[data-route="{route}"]').click()
+                            page.locator(f'#{route}-view').wait_for(state='visible')
+                            heading = page.locator(f'#{route}-heading')
+                            original = heading.evaluate('el=>({html:el.innerHTML,style:el.getAttribute("style")})')
+                            # Normalize colors and position while preserving each title's typography.
+                            page.add_style_tag(content='.page-title em::before { content: none !important; }')
+                            heading.evaluate('''(el,italic)=>{
+                                el.innerHTML=italic?'<em>Hh</em>':'Hh';
+                                Object.assign(el.style,{position:'fixed',left:'0',top:'0',margin:'0',padding:'0',width:'max-content',background:'white',color:'black',webkitTextFillColor:'black',zIndex:'100'});
+                                const bounds=el.getBoundingClientRect();
+                                el.style.width=Math.ceil(bounds.width)+'px';
+                                el.style.height=Math.ceil(bounds.height)+'px';
+                            }''', italic)
+                            references.append(heading.screenshot())
+                            heading.evaluate('''(el,original)=>{el.innerHTML=original.html;if(original.style===null)el.removeAttribute('style');else el.setAttribute('style',original.style);}''', original)
+                        self.assertEqual(references[0], references[1], (density, width, italic, 'script title glyphs differ'))
+                        self.assertEqual(references[0], references[2], (density, width, italic, 'writing title glyphs differ'))
 
     def test_speaker_hint_is_small_dismissible_and_stays_dismissed(self):
         self.assertTrue(self.page.locator('.speaker-hint').is_hidden())
