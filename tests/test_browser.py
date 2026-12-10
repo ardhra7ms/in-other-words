@@ -795,13 +795,13 @@ class ExhibitTests(unittest.TestCase):
 
     def test_chart_print_button_and_small_underlined_script_link(self):
         link = self.page.locator('.exhibit-bottom > a')
-        self.assertEqual(link.locator('.alphabet-link-label').inner_text(), 'See the script')
+        self.assertEqual(link.locator('.script-link-label').inner_text(), 'See the script')
         self.assertEqual(link.evaluate('el => getComputedStyle(el).fontSize'), '14px')
         self.assertEqual(link.evaluate('el => getComputedStyle(el).borderTopWidth'), '0px')
         self.assertEqual(link.evaluate('el => getComputedStyle(el).paddingLeft'), '0px')
         self.assertGreaterEqual(link.bounding_box()['height'], 44)
         self.assertEqual(link.evaluate('el => getComputedStyle(el).backgroundColor'), 'rgba(0, 0, 0, 0)')
-        label = link.locator('.alphabet-link-label')
+        label = link.locator('.script-link-label')
         self.assertEqual(label.evaluate('el => getComputedStyle(el).textDecorationLine'), 'underline')
         arrow = link.locator('[aria-hidden="true"]')
         self.assertEqual(arrow.inner_text(), '↗')
@@ -810,13 +810,23 @@ class ExhibitTests(unittest.TestCase):
         self.assertEqual(arrow.evaluate('el => getComputedStyle(el).borderTopLeftRadius'), '0px')
         link.hover()
         self.assertEqual(link.evaluate('el => getComputedStyle(el).textDecorationLine'), 'none')
-        self.assertEqual(link.locator('.alphabet-link-label').evaluate('el => getComputedStyle(el).textDecorationLine'), 'underline')
+        self.assertEqual(link.locator('.script-link-label').evaluate('el => getComputedStyle(el).textDecorationLine'), 'underline')
         self.assertEqual(link.locator('[aria-hidden="true"]').evaluate('el => getComputedStyle(el).textDecorationLine'), 'none')
         self.page.keyboard.press('Tab')
         link.focus()
         self.assertTrue(link.evaluate('el => el.matches(":focus-visible") && getComputedStyle(el).outlineStyle !== "none"'))
         link.press('Enter')
         self.page.locator('#script-view').wait_for(state='visible')
+        action = self.page.locator('#print-script')
+        self.assertEqual(action.locator('.script-link-label').inner_text(), 'Print the script')
+        for property in ['fontSize', 'fontFamily', 'fontWeight', 'lineHeight', 'gap', 'borderTopWidth', 'paddingLeft', 'backgroundColor', 'textDecorationLine']:
+            self.assertEqual(action.evaluate('(el,key)=>getComputedStyle(el)[key]', property), link.evaluate('(el,key)=>getComputedStyle(el)[key]', property), property)
+        self.assertEqual(action.locator('.script-link-label').evaluate('el=>getComputedStyle(el).textDecorationLine'), 'underline')
+        self.assertEqual(action.locator('[aria-hidden="true"]').evaluate('el=>getComputedStyle(el).textDecorationLine'), 'none')
+        self.page.evaluate('window.print=()=>window.printRequested=true')
+        action.focus()
+        action.press('Enter')
+        self.assertTrue(self.page.evaluate('window.printRequested'))
         for width in [1512, 390, 320]:
             self.page.set_viewport_size({'width':width, 'height':1000})
             self.page.evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
@@ -825,6 +835,23 @@ class ExhibitTests(unittest.TestCase):
             self.assertAlmostEqual(grid['y'] - button['y'] - button['height'], 16, delta=1)
             self.assertTrue(self.page.locator('#print-script').evaluate('el => el.parentElement.classList.contains("alphabet-toolbar")'))
             self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+
+    def test_script_description_and_title_typography_match_the_homepage(self):
+        home = self.page.locator('#tree-heading')
+        properties = ['fontSize', 'fontFamily', 'fontWeight', 'letterSpacing', 'lineHeight']
+        expected = home.evaluate('(el,keys)=>Object.fromEntries(keys.map(key=>[key,getComputedStyle(el)[key]]))', properties)
+        italic_weight = home.locator('em').evaluate('el=>getComputedStyle(el).fontWeight')
+        for route in ['write', 'script']:
+            self.navigate(route)
+            heading = self.page.locator(f'#{route}-heading')
+            self.assertEqual(heading.evaluate('(el,keys)=>Object.fromEntries(keys.map(key=>[key,getComputedStyle(el)[key]]))', properties), expected)
+            self.assertEqual(heading.locator('em').evaluate('el=>getComputedStyle(el).fontWeight'), italic_weight)
+        description = self.page.locator('.script-intro p')
+        self.assertEqual(description.inner_text(), 'Afaan Oromoo in Latin letters, alongside its new Malayalam form.\nSee the letters here, then write something of your own.')
+        self.assertEqual(description.locator('em').all_text_contents(), ['Afaan Oromoo', 'Malayalam'])
+        self.assertEqual(description.locator('br').count(), 1)
+        self.assertTrue(description.locator('em').evaluate_all('nodes=>nodes.every(el=>getComputedStyle(el).fontStyle==="italic")'))
+        self.assertEqual(self.page.locator('#script-view h2').evaluate_all('nodes=>[...new Set(nodes.map(el=>getComputedStyle(el).fontSize))]'), ['28px'])
 
     def test_speaker_hint_is_small_dismissible_and_stays_dismissed(self):
         self.assertTrue(self.page.locator('.speaker-hint').is_hidden())

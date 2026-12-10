@@ -8,7 +8,7 @@
   <title>In Other Words</title>
   <link rel="icon" href="assets/nib.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css?v=ff5bc596cd89">
-  <link rel="stylesheet" href="exhibit.css?v=21d9ffc0ef50">
+  <link rel="stylesheet" href="exhibit.css?v=430dd28f87d9">
   <script src="subtitle-motion.js?v=c4eb978ed23d" defer></script>
   <script type="module" src="app.js?v=883bef310366"></script>
 </head>
@@ -32,7 +32,7 @@
             <button type="button" class="exhibit-subtitle" id="tree-subtitle" aria-label="Pause letter animation" aria-describedby="subtitle-accessible" aria-pressed="false">Afaan Oromoo in Malayalam</button>
             <p class="intro-copy">Languages evolve as they lend and borrow.<br>Here's <em>Afaan Oromoo</em>, the mouth of the Oromoo people of Ethiopia, reimagined in <em>Malayalam</em> from Southern India.</p>
             <div class="exhibit-bottom">
-              <a href="#script"><span class="alphabet-link-label">See the script</span><span aria-hidden="true">&#8599;</span></a>
+              <a class="script-action" href="#script"><span class="script-link-label">See the script</span><span aria-hidden="true">&#8599;</span></a>
             </div>
           </div>
           <div class="letter-note-slot">
@@ -76,11 +76,11 @@
 
     <section id="script-view" class="view inner-view script-view" aria-labelledby="script-heading" hidden>
       <header class="page-intro script-intro">
-        <div><h1 id="script-heading" tabindex="-1"><span class="page-title-gradient">The <em>Oromoo</em> alphabet</span></h1><p>Afaan Oromoo in Latin letters, alongside its new handwritten forms. See the letters here, then <a href="#write">write something of your own</a>.</p></div>
+        <div><h1 id="script-heading" tabindex="-1"><span class="page-title-gradient">The <em>Oromoo</em> alphabet</span></h1><p><em>Afaan Oromoo</em> in Latin letters, alongside its new <em>Malayalam</em> form.<br>See the letters here, then <a href="#write">write something of your own</a>.</p></div>
       </header>
       <div class="alphabet-toolbar">
         <h2 id="alphabet-heading" class="alphabet-heading">The old and the new</h2>
-        <button id="print-script" type="button" class="outlined-action">Print the script <span aria-hidden="true">&#8599;</span></button>
+        <button id="print-script" type="button" class="text-action script-action"><span class="script-link-label">Print the script</span><span aria-hidden="true">&#8599;</span></button>
       </div>
       <div class="script-reference">
         <div id="alphabet-grid" class="alphabet-grid"></div>
