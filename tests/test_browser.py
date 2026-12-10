@@ -730,6 +730,38 @@ class ExhibitTests(unittest.TestCase):
         self.assertTrue(self.page.locator('.letter-note').evaluate('el => ["borderTopLeftRadius","borderTopRightRadius","borderBottomLeftRadius","borderBottomRightRadius"].every(corner => getComputedStyle(el)[corner] === "5%") && getComputedStyle(el,"::before").content !== "none" && getComputedStyle(el,"::before").pointerEvents === "none"'))
         self.assertTrue(self.page.locator('.letter-tile').evaluate_all('els => els.every(el => getComputedStyle(el).backgroundColor === "rgba(0, 0, 0, 0)" || getComputedStyle(el).backgroundColor === "rgb(255, 255, 255)" )'))
 
+    def test_brown_page_titles_and_single_line_script_heading(self):
+        for width in [1440, 1024, 390, 320]:
+            self.page.set_viewport_size({'width':width, 'height':1000})
+            for route, title in [('write', 'Write your own.'), ('script', 'The Oromoo alphabet')]:
+                with self.subTest(width=width, route=route):
+                    self.navigate(route)
+                    self.page.evaluate('document.fonts.ready')
+                    heading = self.page.locator(f'#{route}-heading')
+                    self.assertEqual(heading.inner_text(), title)
+                    gradient = heading.locator('.page-title-gradient')
+                    background = gradient.evaluate('el=>getComputedStyle(el).backgroundImage')
+                    self.assertIn('linear-gradient', background)
+                    self.assertIn('rgb(24, 10, 5)', background)
+                    self.assertIn('rgb(116, 72, 42)', background)
+                    self.assertEqual(gradient.evaluate("el=>getComputedStyle(el,'::selection').webkitTextFillColor"), 'rgb(24, 10, 5)')
+                    self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+                    if route == 'script' and width >= 1024:
+                        self.assertEqual(gradient.evaluate('''el=>{
+                            const range=document.createRange(); range.selectNodeContents(el);
+                            return new Set([...range.getClientRects()].map(rect=>Math.round(rect.top))).size;
+                        }'''), 1)
+        for route in ['write', 'script']:
+            self.navigate(route)
+            gradient = self.page.locator(f'#{route}-heading .page-title-gradient')
+            self.page.emulate_media(forced_colors='active')
+            self.assertEqual(gradient.evaluate('el=>getComputedStyle(el).backgroundImage'), 'none')
+            self.assertNotEqual(gradient.evaluate('el=>getComputedStyle(el).webkitTextFillColor'), 'rgba(0, 0, 0, 0)')
+            self.page.emulate_media(forced_colors='none', media='print')
+            self.assertEqual(gradient.evaluate('el=>getComputedStyle(el).backgroundImage'), 'none')
+            self.assertEqual(gradient.evaluate('el=>getComputedStyle(el).webkitTextFillColor'), 'rgb(0, 0, 0)')
+            self.page.emulate_media(media='screen')
+
     def test_script_grid_is_unfolded_and_speakers_are_blue_icon_only(self):
         self.navigate('script')
         cards = self.page.locator('.letter-tile')
