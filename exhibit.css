@@ -65,6 +65,7 @@ body[data-view='script'] #alphabet-grid > .letter-tile:first-child:not([data-hin
 @keyframes speaker-introduction { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
 #write-view .field-heading label, #write-view .field-heading h2 { color: #1447ff; }
 #latin-input, .script-output { font-family: Cormorant, Manjari, Georgia, serif; font-synthesis: none; }
+.unresolved-input { text-decoration: underline dotted; text-underline-offset: .2em; }
 .output-placeholder { font-family: Manjari, sans-serif; font-weight: 100; filter: url(#subtitle-fine-strokes); }
 .stroke-filters { position: absolute; width: 0; height: 0; overflow: hidden; pointer-events: none; }
 .exhibit-subtitle { display: block; width: 100%; padding: 0; border: 0; background: transparent; text-align: left; font-size: 26.4px; font-style: normal; }
@@ -136,6 +137,7 @@ body[data-view='script'] #alphabet-grid > .letter-tile:first-child:not([data-hin
   .title-gradient { background: none; color: CanvasText; -webkit-text-fill-color: CanvasText; }
 }
 @media print {
+  body[data-view='write'] #writing-status[data-unresolved='true'] { display: block; color: black; }
   .exhibit-intro h1, .title-gradient { background: none; color: black; -webkit-text-fill-color: currentColor; }
   .speaker-hint { display: none; }
   body[data-view='tree'], body[data-view='story'] { background: white; color: black; --ink: black; }

@@ -1,5 +1,6 @@
 import { alphabet, vowels, referenceAlphabet, doubtfulLetters, variants, discoveryLetters } from './alphabet.js?v=e8c4a2279b4c';
 import { setupTypingGuide } from './typing-guide.js?v=83948806e7dd';
+import { compose } from './script-converter.js?v=93dc59707d8b';
 
 const $ = selector => document.querySelector(selector);
 const exhibit = $('#tree-exhibit');
@@ -420,6 +421,7 @@ function reportDraftError(error, message) {
 function renderWriting() {
   const output = $('#script-output');
   const status = $('#writing-status');
+  status.dataset.unresolved = 'false';
   if (!input.value) {
     const placeholder = document.createElement('span');
     placeholder.className = 'output-placeholder';
@@ -428,8 +430,21 @@ function renderWriting() {
     output.replaceChildren(placeholder);
     status.textContent = '';
   } else {
-    output.textContent = input.value;
-    status.textContent = 'Shown as typed.';
+    const result = compose(input.value);
+    output.replaceChildren(...result.parts.map(part => {
+      if (part.kind === 'script' || part.kind === 'literal') return document.createTextNode(part.text);
+      const unresolved = document.createElement('span');
+      unresolved.className = 'unresolved-input';
+      unresolved.lang = part.kind === 'pending' ? 'om' : '';
+      unresolved.textContent = part.text;
+      return unresolved;
+    }));
+    output.normalize();
+    const notes = ['Draft conversion.'];
+    if (result.pendingKeys.length) notes.push(`Forms not assigned: ${result.pendingKeys.join(', ')}.`);
+    if (result.unsupported.length) notes.push(`Unmapped input: ${result.unsupported.join(', ')}.`);
+    status.dataset.unresolved = String(Boolean(result.pendingKeys.length || result.unsupported.length));
+    status.textContent = input.value.trim() ? notes.join(' ') : '';
   }
   updateWritingControls();
   printReady = input.value.trim().length > 0;

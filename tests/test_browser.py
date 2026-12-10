@@ -211,7 +211,7 @@ class ExhibitTests(unittest.TestCase):
                 self.assertTrue(self.page.locator('#note-audio-state').is_hidden())
             if route == 'write':
                 self.page.locator('#latin-input').fill('Afaan Oromoo')
-                self.assertEqual(self.page.locator('#writing-status').inner_text(), 'Shown as typed.')
+                self.assertEqual(self.page.locator('#writing-status').inner_text(), 'Draft conversion.')
             text = self.page.locator('body').inner_text().lower()
             for phrase in ['recording to come', 'coming soon', 'not set up yet', 'will be added here']:
                 self.assertNotIn(phrase, text)
@@ -248,28 +248,77 @@ class ExhibitTests(unittest.TestCase):
         self.assertTrue(self.page.locator('.site-footer').is_visible())
         self.assertIn('No copying or AI training.', self.page.locator('.site-footer').inner_text())
 
-    def test_writing_mirrors_whole_words_exactly_without_token_boxes(self):
+    def test_writing_converts_whole_words_without_token_boxes(self):
         self.navigate('write')
         self.assertTrue(self.page.locator('#latin-input').evaluate('el => el === document.activeElement'))
         self.assertEqual(self.page.locator('#script-output').inner_text(), 'എഴുതുക')
-        text = "  Afaan Oromoo  CHaa’dh\nCafe\u0301, 123 — മലയാളത്തിൽ 👩🏽‍💻\n<img src=x onerror=alert(1)>  "
+        text = "  Afaan Oromoo  CHaa’dh\nba, 123 — മലയാളത്തിൽ 👩🏽‍💻\n"
+        expected = "  അഫാന് ഒറൊമോ  റ്റാ’ഢ്\nബ, 123 — മലയാളത്തിൽ 👩🏽‍💻\n"
         self.page.locator('#latin-input').fill(text)
-        self.assertEqual(self.page.locator('#script-output').text_content(), text)
+        self.assertEqual(self.page.locator('#latin-input').input_value(), text)
+        self.assertEqual(self.page.locator('#script-output').text_content(), expected)
         self.assertEqual(self.page.locator('#script-output > *').count(), 0)
         self.assertEqual(self.page.locator('.pending-token, .unsupported-token').count(), 0)
-        self.assertIn('Shown as typed', self.page.locator('#writing-status').inner_text())
+        self.assertEqual(self.page.locator('#writing-status').inner_text(), 'Draft conversion.')
         self.assertEqual(self.page.locator('#script-output img').count(), 0)
         self.assertTrue(self.page.locator('#print-writing').is_enabled())
         self.page.evaluate('window.print = () => window.printRequested = true')
         self.page.locator('#print-writing').click()
         self.assertTrue(self.page.evaluate('window.printRequested'))
-        self.assertEqual(self.page.locator('#script-output').text_content(), text)
+        self.assertEqual(self.page.locator('#script-output').text_content(), expected)
         self.page.locator('#clear-input').click()
         self.assertEqual(self.page.locator('#latin-input').input_value(), '')
         self.assertTrue(self.page.locator('#clear-input').is_disabled())
         self.assertEqual(self.page.locator('#script-output').inner_text(), 'എഴുതുക')
         self.assertTrue(self.page.locator('#print-writing').is_disabled())
         self.assertTrue(self.page.locator('#latin-input').evaluate('el => el === document.activeElement'))
+
+    def test_converter_vowels_digraphs_and_gemination(self):
+        pairs = {
+            'a aa i ii u uu e o oo': 'അ ആ ഇ ഈ ഉ ഊ എ ഒ ഓ',
+            'b ba bi bii bu buu be bo boo': 'ബ് ബ ബി ബീ ബു ബൂ ബെ ബൊ ബോ',
+            'bba': 'ബ്ബ',
+            'BA BII': 'ബ ബീ',
+            'nya sha tsa cha dha qa ka': 'ഞ ഷ ത്സ റ്റ ഢ ക ഖ',
+            "ba'aa ba’aa": "ബ'ആ ബ’ആ",
+        }
+        for value, expected in pairs.items():
+            with self.subTest(value=value):
+                result = self.page.evaluate("async text => (await import('./script-converter.js')).compose(text)", value)
+                self.assertEqual(''.join(part['text'] for part in result['parts']), expected)
+                self.assertEqual(result['pendingKeys'], [])
+                self.assertEqual(result['unsupported'], [])
+
+    def test_converter_preserves_unassigned_forms_and_unicode_graphemes(self):
+        for value, keys in [('ta', ['t']), ('xaa', ['x']), ('pha', ['ph']), ('wa', ['w']), ('za', ['z']), ('ee', ['ee']), ('BEE', ['ee'])]:
+            with self.subTest(value=value):
+                result = self.page.evaluate("async text => (await import('./script-converter.js')).compose(text)", value)
+                self.assertEqual(result['parts'], [{'kind': 'pending', 'text': value}])
+                self.assertEqual(result['pendingKeys'], keys)
+        value = ' \t\nമലയാളത്തിൽ ക\u0d46\u0d3e 123 — 👩🏽‍💻 e\u0301 é K'
+        result = self.page.evaluate("async text => (await import('./script-converter.js')).compose(text)", value)
+        self.assertEqual(''.join(part['text'] for part in result['parts']), value)
+        self.assertEqual(result['unsupported'], ['e\u0301', 'é', 'K'])
+
+    def test_unassigned_conversion_is_visible_safe_and_printable(self):
+        self.navigate('write')
+        self.page.locator('#latin-input').fill('ba bee za pha fa')
+        self.assertEqual(self.page.locator('#script-output').text_content(), 'ബ bee za pha ഫ')
+        unresolved = self.page.locator('#script-output .unresolved-input')
+        self.assertEqual(unresolved.all_text_contents(), ['bee', 'za', 'pha'])
+        self.assertTrue(unresolved.evaluate_all("nodes => nodes.every(node => getComputedStyle(node).textDecorationStyle === 'dotted' && getComputedStyle(node).borderStyle === 'none')"))
+        self.assertEqual(self.page.locator('#writing-status').inner_text(), 'Draft conversion. Forms not assigned: ee, z, ph.')
+        self.page.emulate_media(media='print')
+        self.assertTrue(self.page.locator('#writing-status').is_visible())
+        self.assertTrue(unresolved.first.is_visible())
+        self.page.emulate_media(media='screen', forced_colors='active')
+        self.assertEqual(unresolved.first.evaluate('el=>getComputedStyle(el).textDecorationStyle'), 'dotted')
+        self.page.emulate_media(forced_colors='none')
+        text = '<img src=x onerror=alert(1)> é'
+        self.page.locator('#latin-input').fill(text)
+        self.assertEqual(self.page.locator('#latin-input').input_value(), text)
+        self.assertEqual(self.page.locator('#script-output img').count(), 0)
+        self.assertIn('Unmapped input: é.', self.page.locator('#writing-status').inner_text())
 
     def test_writing_preserves_whitespace_without_enabling_empty_prints(self):
         self.navigate('write')
@@ -813,15 +862,16 @@ class ExhibitTests(unittest.TestCase):
         client = self.context.new_cdp_session(self.page)
         client.send('DOM.enable')
         client.send('CSS.enable')
-        for value, expected in [('മലയാളത്തിൽ', 'Manjari-Thin'), ('Afaan Oromoo', 'Cormorant')]:
+        for value, converted in [('മലയാളത്തിൽ', 'മലയാളത്തിൽ'), ('Afaan', 'അഫാന്')]:
             self.page.locator('#latin-input').fill(value)
             self.page.evaluate('document.fonts.ready')
-            self.assertEqual(self.page.locator('#script-output').inner_text(), value)
+            self.assertEqual(self.page.locator('#script-output').inner_text(), converted)
             root = client.send('DOM.getDocument')['root']['nodeId']
             node = client.send('DOM.querySelector', {'nodeId':root, 'selector':'#script-output'})['nodeId']
             fonts = client.send('CSS.getPlatformFontsForNode', {'nodeId':node})['fonts']
             self.assertTrue(fonts)
-            self.assertTrue(all(expected in font['postScriptName'] for font in fonts), fonts)
+            self.assertTrue(all('Manjari-Thin' in font['postScriptName'] for font in fonts), fonts)
+        self.assertEqual(self.page.locator('#latin-input').evaluate("el=>getComputedStyle(el).fontFamily.split(',')[0].trim()"), 'Cormorant')
         for selector in ['#latin-input', '#script-output']:
             self.assertIn('Manjari', self.page.locator(selector).evaluate('el => getComputedStyle(el).fontFamily'))
             self.assertEqual(self.page.locator(selector).evaluate('el => getComputedStyle(el).fontSynthesis'), 'none')
@@ -1097,6 +1147,7 @@ class ExhibitTests(unittest.TestCase):
         input_field.fill('Unsaved words')
         self.page.reload()
         self.assertEqual(input_field.input_value(), 'Afaan Oromoo')
+        self.assertEqual(self.page.locator('#script-output').text_content(), 'അഫാന് ഒറൊമോ')
         self.assertEqual(self.page.locator('#draft-status').inner_text(), 'Saved draft restored.')
         self.assertTrue(self.page.locator('#save-draft').is_disabled())
         input_field.fill('')
@@ -1180,6 +1231,8 @@ class ExhibitTests(unittest.TestCase):
             self.page.set_viewport_size({'width': width, 'height': 1000})
             for route in ['tree', 'write', 'script', 'story']:
                 self.navigate(route)
+                if route == 'write':
+                    self.page.locator('#latin-input').fill('Afaan Oromoo\nba bee za é')
                 self.page.add_script_tag(path=axe_path)
                 result = self.page.evaluate("""async () => {
                     await document.fonts.ready;

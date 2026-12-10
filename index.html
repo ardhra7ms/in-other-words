@@ -8,9 +8,9 @@
   <title>In Other Words</title>
   <link rel="icon" href="assets/nib.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css?v=ff5bc596cd89">
-  <link rel="stylesheet" href="exhibit.css?v=2709616b8b4f">
+  <link rel="stylesheet" href="exhibit.css?v=1065dd13c3cb">
   <script src="subtitle-motion.js?v=c4eb978ed23d" defer></script>
-  <script type="module" src="app.js?v=30e9c1615fd2"></script>
+  <script type="module" src="app.js?v=883bef310366"></script>
 </head>
 <body data-view="tree">
   <a class="skip-link" href="#main">Skip to the exhibit</a>
@@ -55,19 +55,19 @@
     <section id="write-view" class="view inner-view" aria-labelledby="write-heading" hidden>
       <header class="page-intro">
         <h1 id="write-heading" tabindex="-1">Write your <em>own.</em></h1>
-        <p>Type Afaan Oromoo in Latin letters. Your words appear alongside as you type.</p>
+        <p id="writing-help">Type Afaan Oromoo in Latin letters. Your words appear alongside as you type. Mappings are provisional; dotted underlines mark unassigned forms.</p>
       </header>
       <div class="writing-generator">
         <div class="writing-desk">
           <div class="writing-side">
             <div class="field-heading"><label for="latin-input">Latin script</label><div class="writing-actions"><button id="save-draft" type="button" class="text-action" disabled>Save</button><button id="clear-input" type="button" class="text-action" disabled>Clear</button></div></div>
-            <textarea id="latin-input" lang="om" spellcheck="false" maxlength="2000" placeholder="Start typing"></textarea>
+            <textarea id="latin-input" lang="om" spellcheck="false" maxlength="2000" placeholder="Start typing" aria-describedby="writing-help"></textarea>
             <p id="draft-status" class="field-note" role="status"></p>
             <p id="draft-error" class="error-message" role="alert"></p>
           </div>
           <div class="writing-side output-side">
             <div class="field-heading"><h2 id="script-output-heading">Preview</h2><div class="writing-actions"><button id="open-typing-guide" type="button" class="text-action" aria-controls="typing-guide" aria-expanded="false" disabled>Typing guide</button><button id="print-writing" type="button" class="text-action" disabled>Print</button></div></div>
-            <section id="script-output" class="script-output" aria-labelledby="script-output-heading"></section>
+            <section id="script-output" class="script-output" lang="ml" aria-labelledby="script-output-heading"></section>
             <p id="writing-status" class="field-note" role="status"></p>
           </div>
         </div>
