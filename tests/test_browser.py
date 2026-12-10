@@ -873,6 +873,7 @@ class ExhibitTests(unittest.TestCase):
             self.page.evaluate('document.fonts.ready')
             self.page.evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
             bounds = hint.bounding_box()
+            self.assertEqual(hint.locator('#speaker-hint-text').evaluate('el => getComputedStyle(el).fontSize'), self.page.locator('#print-script').evaluate('el => getComputedStyle(el).fontSize'))
             icon = first.locator('svg').bounding_box()
             grid = self.page.locator('#alphabet-grid').bounding_box()
             self.assertLessEqual(bounds['height'], 60)
