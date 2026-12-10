@@ -135,7 +135,6 @@ body[data-typing-guide-mode='modal'] { overflow: hidden; }
 .letter-tile { min-width: 0; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 17px 18px 14px; break-inside: avoid; }
 .tile-top { display: flex; justify-content: space-between; align-items: baseline; gap: 4px; }
 .tile-top h3, .tile-top h4 { font: 500 29px/1 var(--serif); margin: 0; }
-.tile-top .letter-kind { color: var(--muted); font-size: 13px; }
 .tile-glyph { height: 106px; display: grid; place-items: center; }
 .tile-glyph .glyph-placeholder { max-width: 15ch; font-size: 13px; }
 .letter-tile .audio-row { display: block; border-top: 1px solid var(--line); padding-top: 7px; }

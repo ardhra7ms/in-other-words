@@ -324,10 +324,7 @@ function renderTile(entry, headingLevel) {
   const heading = document.createElement(`h${headingLevel}`);
   heading.lang = 'om';
   heading.textContent = entry.label;
-  const kind = document.createElement('span');
-  kind.className = 'letter-kind';
-  kind.textContent = entry.kind;
-  top.append(heading, kind);
+  top.append(heading);
   const glyph = document.createElement('div');
   glyph.className = 'tile-glyph';
   glyph.append(glyphElement(entry, entry.glyph, true));

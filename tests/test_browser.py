@@ -225,6 +225,13 @@ class ExhibitTests(unittest.TestCase):
         self.assertEqual(self.page.locator('#variants-grid .letter-tile').count(), 9)
         self.assertEqual(self.page.locator('#script-view .glyph-placeholder').count(), 0)
         self.assertEqual(self.page.locator('#script-view .audio-button:disabled').count(), 52)
+        self.assertEqual(self.page.locator('#script-view .letter-kind').count(), 0)
+        self.assertNotRegex(' '.join(self.page.locator('#script-view .letter-tile').all_text_contents()).lower(), r'\b(?:consonant|vowel)\b')
+        self.assertEqual(self.page.locator('#script-view .letter-tile img.custom-glyph').count(), 52)
+        self.assertTrue(self.page.locator('#script-view .letter-tile').evaluate_all('''tiles => tiles.every(tile =>
+            tile.querySelector('.audio-button').getAttribute('aria-label') ===
+            `Play pronunciation of ${tile.querySelector('h3').textContent}`
+        )'''))
         self.assertNotIn('apostrophe', self.page.locator('#script-view').inner_text().lower())
         self.assertEqual(self.page.locator('#vowels-grid h3').all_text_contents(), ['A', 'Aa', 'I', 'Ee', 'U', 'Ooh', 'E (É)', 'O', 'Oh'])
         self.assertEqual(self.page.locator('[data-letter="ts"] h3').inner_text(), 'Ts')
@@ -1272,7 +1279,7 @@ class ExhibitTests(unittest.TestCase):
         samples = {
             'tree': ['nav a', '.intro-copy', '.exhibit-subtitle'],
             'write': ['#writing-status', '.field-heading label'],
-            'script': ['.letter-kind', '.audio-state'],
+            'script': ['.field-note', '.audio-state'],
             'story': ['.book-note'],
         }
         for route, selectors in samples.items():
