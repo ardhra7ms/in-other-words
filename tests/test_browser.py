@@ -127,6 +127,11 @@ class ExhibitTests(unittest.TestCase):
     def test_wordmark_is_the_only_home_link_in_the_header(self):
         home = self.page.get_by_role('link', name='In other words, home', exact=True)
         self.assertEqual(self.page.locator('nav a').count(), 3)
+        self.assertEqual(self.page.locator('nav a').all_text_contents(), ['The script', 'Write your own', 'Behind the letters'])
+        home.focus()
+        for route in ['script', 'write', 'story']:
+            self.page.keyboard.press('Tab')
+            self.assertTrue(self.page.locator(f'nav [data-route="{route}"]').evaluate('el => el === document.activeElement'))
         self.assertEqual(self.page.locator('nav [data-route="tree"]').count(), 0)
         self.assertEqual(home.get_attribute('aria-current'), 'page')
         self.assertGreaterEqual(home.bounding_box()['height'], 44)
