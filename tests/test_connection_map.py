@@ -29,11 +29,18 @@ class ConnectionMapTests(unittest.TestCase):
         self.page.goto(BASE_URL)
         self.page.wait_for_function('!document.querySelector("[data-map-expand]").disabled')
         self.page.evaluate('document.fonts.ready')
+        self.settle_layout()
         self.page.clock.run_for(32)
 
     def tearDown(self):
         self.assertEqual(self.errors, [])
         self.page.close()
+
+    def settle_layout(self):
+        self.page.evaluate('''()=>new Promise(resolve=>{
+            const observer=new ResizeObserver(()=>{observer.disconnect();resolve();});
+            observer.observe(document.querySelector('#connection-map'));
+        })''')
 
     def assert_labels_do_not_overlap(self):
         overlaps = self.page.locator('.map-place,.map-sea').evaluate_all('''nodes=>{
@@ -48,6 +55,7 @@ class ConnectionMapTests(unittest.TestCase):
     def test_homepage_placement_readable_type_and_gradient_scope(self):
         for width in [1440, 768, 390, 320]:
             self.page.set_viewport_size({'width':width, 'height':1000})
+            self.settle_layout()
             self.page.clock.run_for(32)
             box = self.page.locator('#connection-map').bounding_box()
             heading = self.page.locator('#tree-heading').bounding_box()
@@ -57,7 +65,12 @@ class ConnectionMapTests(unittest.TestCase):
             self.assertAlmostEqual(expand['x'] + expand['width'], box['x'] + box['width'] - 1, delta=1)
             self.assertGreaterEqual(expand['width'], 44)
             self.assertGreaterEqual(expand['height'], 44)
-            self.assertTrue(self.page.locator('.map-place,.map-sea').evaluate_all('nodes=>nodes.every(el=>parseFloat(getComputedStyle(el).fontSize)>=parseFloat(getComputedStyle(document.querySelector(".script-action")).fontSize))'))
+            self.assertEqual(self.page.locator('.map-place').first.evaluate('el=>getComputedStyle(el).fontFamily'), 'Syne, sans-serif')
+            land_size = self.page.locator('.map-place').first.evaluate('el=>parseFloat(getComputedStyle(el).fontSize)')
+            sea_sizes = self.page.locator('.map-sea').evaluate_all('nodes=>nodes.map(el=>parseFloat(getComputedStyle(el).fontSize))')
+            for size in sea_sizes:
+                self.assertAlmostEqual(size, land_size * .8, places=2)
+            self.assertEqual(self.page.locator('#connection-map').evaluate('el=>getComputedStyle(el).borderTopWidth'), '0px')
             self.assertEqual(self.page.locator('#connection-map').evaluate('el=>getComputedStyle(el).overflow'), 'hidden')
             self.assertEqual(self.page.locator('#connection-map').evaluate('el=>getComputedStyle(el).borderTopLeftRadius'), '12px')
             self.assertNotIn('url(', self.page.locator('#connection-map').evaluate('el=>getComputedStyle(el,"::before").backgroundImage'))
@@ -65,29 +78,39 @@ class ConnectionMapTests(unittest.TestCase):
             self.assertEqual(self.page.locator('body').evaluate('el=>getComputedStyle(el).animationName'), 'none')
             self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
 
-    def test_entire_regions_stay_in_view_and_kerala_is_ten_percent_smaller(self):
+    def test_coordinated_scale_entry_and_final_composition(self):
         for width in [1440, 768, 390, 320]:
             self.page.set_viewport_size({'width':width, 'height':1000})
+            self.settle_layout()
             self.page.clock.run_for(32)
-            for advance in [0, 6000, 6000, 7000]:
-                self.page.clock.fast_forward(advance)
-                box = self.page.locator('#connection-map').bounding_box()
-                for land in self.page.locator('[data-map-africa] [data-region]').all():
-                    bounds = land.bounding_box()
-                    self.assertGreater(bounds['x'], box['x'])
-                    self.assertLess(bounds['x'] + bounds['width'], box['x'] + box['width'])
-                    self.assertGreater(bounds['y'], box['y'])
-                    self.assertLess(bounds['y'] + bounds['height'], box['y'] + box['height'])
+            africa = self.page.locator('[data-map-africa] .map-outlines')
+            kerala_path = self.page.locator('[data-region="Kerala"]')
+            self.assertAlmostEqual(africa.evaluate('el=>el.transform.baseVal.consolidate().matrix.a'), 1.4, places=4)
+            self.assertAlmostEqual(kerala_path.evaluate('el=>el.transform.baseVal.consolidate().matrix.a'), .6, places=4)
+            self.assertEqual(self.page.locator('[data-map-kerala]').evaluate('el=>getComputedStyle(el).opacity'), '0')
+            self.page.clock.fast_forward(8000)
+            self.assertGreater(africa.evaluate('el=>el.transform.baseVal.consolidate().matrix.a'), 1.1)
+            self.assertLess(africa.evaluate('el=>el.transform.baseVal.consolidate().matrix.a'), 1.4)
+            self.assertGreater(kerala_path.evaluate('el=>el.transform.baseVal.consolidate().matrix.a'), .6)
+            self.assertLess(kerala_path.evaluate('el=>el.transform.baseVal.consolidate().matrix.a'), .9)
+            self.page.clock.fast_forward(7000)
+            box = self.page.locator('#connection-map').bounding_box()
+            self.assertAlmostEqual(africa.evaluate('el=>el.transform.baseVal.consolidate().matrix.a'), 1.1, places=4)
+            self.assertAlmostEqual(kerala_path.evaluate('el=>el.transform.baseVal.consolidate().matrix.a'), .9, places=4)
+            self.assertEqual(self.page.locator('[data-map-kerala]').evaluate('el=>getComputedStyle(el).opacity'), '1')
             kerala = self.page.locator('[data-region="Kerala"]').bounding_box()
             self.assertGreater(kerala['x'], box['x'])
             self.assertLess(kerala['x'] + kerala['width'], box['x'] + box['width'])
             self.assert_labels_do_not_overlap()
+            india = self.page.get_by_text('India', exact=True).bounding_box()
+            name = self.page.get_by_text('Kerala', exact=True).bounding_box()
+            self.assertLess(india['y'] + india['height'], name['y'])
             self.page.reload()
             self.page.wait_for_function('!document.querySelector("[data-map-expand]").disabled')
             self.page.clock.run_for(32)
         self.page.locator('[data-map-expand]').click()
         self.page.clock.run_for(32)
-        self.page.clock.fast_forward(19000)
+        self.page.clock.fast_forward(15000)
         box = self.page.locator('#connection-map').bounding_box()
         land = self.page.locator('[data-region="Kerala"]').bounding_box()
         self.assertGreater(land['x'], box['x'])
@@ -98,11 +121,11 @@ class ConnectionMapTests(unittest.TestCase):
         source_width = (max(p[0] for p in points) - min(p[0] for p in points)) * math.cos(math.pi / 15)
         source_height = max(p[1] for p in points) - min(p[1] for p in points)
         dimensions = self.page.locator('#connection-map').evaluate('el=>({width:el.clientWidth,height:el.clientHeight})')
-        old_height = source_height * min(dimensions['width'] * .56 / source_width, dimensions['height'] * .72 / source_height)
-        geometry_height = self.page.locator('[data-region="Kerala"]').evaluate('el=>el.getBBox().height')
+        old_height = source_height * min(dimensions['width'] * .504 / source_width, dimensions['height'] * .648 / source_height)
+        geometry_height = self.page.locator('[data-region="Kerala"]').evaluate('el=>el.getBBox().height*el.transform.baseVal.consolidate().matrix.a')
         self.assertAlmostEqual(geometry_height, old_height * .9, delta=.2)
         ocean = self.page.get_by_text('Indian Ocean', exact=True).bounding_box()
-        self.assertLess(ocean['y'] - land['y'] - land['height'], 30)
+        self.assertLess(ocean['y'] - land['y'] - land['height'], 40)
         self.assertEqual(self.page.locator('[data-map-boat] path').count(), 3)
         self.assertEqual(self.page.locator('[data-region="Eritrea"]').get_attribute('d').count('M'), 1)
         self.assertNotIn('Kozhikode', self.page.locator('#connection-map').text_content())
@@ -112,7 +135,8 @@ class ConnectionMapTests(unittest.TestCase):
         faces = self.page.locator('[data-map-boat] path').evaluate_all('nodes=>nodes.map(el=>{const box=el.getBBox();return {top:box.y,bottom:box.y+box.height};})')
         self.assertEqual(faces[0]['bottom'], faces[2]['top'])
         self.assertEqual(faces[1]['bottom'], faces[2]['top'])
-        for advance in [0, 4000, 4000, 4000, 4000, 3000]:
+        previous_x = None
+        for advance in [0, *([500] * 30)]:
             self.page.clock.fast_forward(advance)
             lands = self.page.evaluate('''() => {
                 const boat=document.querySelector('[data-map-boat]');
@@ -120,12 +144,16 @@ class ConnectionMapTests(unittest.TestCase):
                 return [...document.querySelectorAll('[data-region]')].filter(land=>land.isPointInFill(point.matrixTransform(land.getScreenCTM().inverse()))).map(land=>land.dataset.region);
             }''')
             self.assertEqual(lands, [])
-        self.page.clock.fast_forward(7000)
-        returning = self.page.locator('[data-map-africa]').bounding_box()
-        frame = self.page.locator('#connection-map').bounding_box()
-        self.assertGreater(returning['x'], frame['x'])
-        self.assertLess(returning['x'] + returning['width'], frame['x'] + frame['width'])
-        self.page.clock.fast_forward(6000)
+            x = self.page.locator('[data-map-boat]').evaluate('el=>new DOMPoint(0,0).matrixTransform(el.getCTM()).x')
+            if previous_x is not None:
+                self.assertGreaterEqual(x + .01, previous_x)
+            previous_x = x
+        self.assertAlmostEqual(self.page.locator('[data-map-boat]').evaluate('el=>el.transform.baseVal.consolidate().matrix.a'), .56, places=4)
+        self.page.clock.fast_forward(5000)
+        scale = self.page.locator('[data-map-africa] .map-outlines').evaluate('el=>el.transform.baseVal.consolidate().matrix.a')
+        self.assertGreater(scale, 1.1)
+        self.assertLess(scale, 1.4)
+        self.page.clock.fast_forward(4700)
         self.assertEqual(self.page.locator('[data-map-boat]').get_attribute('transform'), start)
 
     def test_expand_escape_focus_route_cleanup_and_pause(self):

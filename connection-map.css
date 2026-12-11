@@ -1,14 +1,14 @@
 .exhibit-intro { --map-height: 200px; }
 .exhibit-copy { padding-top: max(24px, calc(34.4svh - 91px - 220px)); }
 .connection-map-slot { height: var(--map-height); margin-bottom: 20px; }
-.connection-map { --map-ink: #dda879; position: relative; isolation: isolate; overflow: hidden; width: 100%; height: 100%; border: 1px solid #996945; border-radius: 12px; background: #26140c; color: var(--map-ink); }
-.connection-map::before { content: ''; position: absolute; z-index: -1; inset: -40%; background: radial-gradient(ellipse 30% 60% at 28% 35%, #59341f 0%, #59341f00 85%), radial-gradient(ellipse 40% 60% at 75% 70%, #492819 0%, #49281900 85%), linear-gradient(140deg, #180a05, #301a10, #180a05); animation: map-colour-drift 12s ease-in-out infinite alternate; }
-@keyframes map-colour-drift { from { transform: translate(-20%, -8%); } to { transform: translate(20%, 8%); } }
+.connection-map { --map-ink: #dda879; --map-land-size: var(--text-small); position: relative; isolation: isolate; overflow: hidden; width: 100%; height: 100%; border: 0; border-radius: 12px; background: transparent; color: var(--map-ink); }
+.connection-map::before { content: ''; position: absolute; z-index: -1; inset: 0; background: radial-gradient(ellipse 32% 65% at 25% 35%, #392016 0%, #39201600 75%), radial-gradient(ellipse 40% 60% at 75% 70%, #2f1e15 0%, #2f1e1500 85%), linear-gradient(140deg, #150a06, #21110a, #150a06); background-size: 180% 180%; mask-image: radial-gradient(ellipse 75% 85% at 50% 50%, #000 45%, transparent 75%); animation: map-colour-drift 6s ease-in-out infinite alternate; }
+@keyframes map-colour-drift { from { background-position: 0% 20%; } to { background-position: 100% 80%; } }
 .connection-map[data-paused='true']::before { animation-play-state: paused; }
 .connection-map > svg { display: block; width: 100%; height: 100%; }
 .map-outlines, .map-outlines path { fill: none; stroke: var(--map-ink); stroke-width: 1.4; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.map-place { font: 500 var(--text-small)/1.2 var(--serif); fill: var(--map-ink); }
-.map-sea { font: italic 400 var(--text-small)/1.5 var(--sans); fill: var(--map-ink); }
+.map-place { font: 500 var(--map-land-size)/1.2 var(--sans); fill: var(--map-ink); }
+.map-sea { font: italic 400 calc(var(--map-land-size) * .8)/1.5 var(--sans); fill: var(--map-ink); }
 .map-trail { fill: none; stroke: var(--map-ink); stroke-width: 1.5; stroke-dasharray: 1 9; stroke-linecap: round; opacity: .8; }
 .map-boat { stroke: #a92d29; stroke-width: 1.2; stroke-linejoin: round; }
 .map-control { position: absolute; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; color: var(--map-ink); }
@@ -20,13 +20,13 @@
 [data-play='true'] .map-play-icon { display: block; }
 .is-expanded .map-close-icon { display: block; }
 .is-expanded .map-expand-icon { display: none; }
-.connection-map-dialog { width: min(1100px, calc(100vw - 32px)); max-width: none; max-height: calc(100svh - 32px); padding: 0; border: 1px solid #996945; border-radius: 12px; background: #26140c; color: #dda879; }
+.connection-map-dialog { width: min(1100px, calc(100vw - 32px)); max-width: none; max-height: calc(100svh - 32px); padding: 0; border: 0; border-radius: 12px; background: #180a05; color: #dda879; }
 .connection-map-dialog::backdrop { background: #100704d9; }
 .connection-map.is-expanded { height: min(78svh, 600px); border: 0; }
-.is-expanded .map-place { font-size: var(--text-h2); }
+.connection-map.is-expanded { --map-land-size: var(--text-h2); }
 body[data-map-expanded='true'] { overflow: hidden; }
 .map-error { position: absolute; inset: 44px 16px; margin: 0; font: 400 var(--text-small)/1.65 var(--sans); }
-@media (max-width: 700px) { .exhibit-intro { --map-height: 220px; } .is-expanded .map-place { font-size: var(--text-small); } }
+@media (max-width: 700px) { .exhibit-intro { --map-height: 220px; } .connection-map.is-expanded { --map-land-size: var(--text-small); } }
 @media (prefers-reduced-motion: reduce) { .connection-map::before { animation: none; } }
 @media (forced-colors: active) {
   .connection-map, .connection-map-dialog { --map-ink: CanvasText; background: Canvas; border-color: CanvasText; color: CanvasText; }

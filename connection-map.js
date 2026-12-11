@@ -8,11 +8,12 @@ export function setupConnectionMap() {
   const boat = map.querySelector('[data-map-boat]');
   const trail = map.querySelector('[data-map-trail]');
   const reveal = map.querySelector('[data-map-reveal]');
+  const world = map.querySelector('[data-map-world]');
   const expand = map.querySelector('[data-map-expand]');
   const pause = map.querySelector('[data-map-pause]');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const print = matchMedia('print');
-  const duration = 32000;
+  const duration = 32000 / 1.3;
   const restingPhase = .62;
   const clamp = value => Math.max(0, Math.min(1, value));
   const smooth = value => { const t = clamp(value); return t * t * (3 - 2 * t); };
@@ -47,6 +48,7 @@ export function setupConnectionMap() {
     for (const [key, value] of Object.entries({class: type, x, y, 'text-anchor': anchor, 'dominant-baseline': 'middle'})) node.setAttribute(key, value);
     node.textContent = text;
     parent.append(node);
+    return node;
   }
 
   function currentTime() { return elapsed + (moving ? performance.now() - startedAt : 0); }
@@ -54,36 +56,55 @@ export function setupConnectionMap() {
   function draw(phase) {
     if (!layout) return;
     const travel = phase < .10 ? 0 : phase < .55 ? smooth((phase - .10) / .45) : phase < .70 ? 1 : 1 - smooth((phase - .70) / .30);
-    const shift = layout.shift * travel;
-    const entry = layout.entry * (1 - travel);
-    africa.setAttribute('transform', `translate(${shift} 0)`);
-    kerala.setAttribute('transform', `translate(${entry} 0)`);
-    const translated = point => [point[0] + shift, point[1]];
-    const start = translated(layout.horn.at([41.3, 15.5]));
-    const gulf = translated(layout.horn.at([44, 12.4]));
-    const cape = translated(layout.horn.at([52.5, 11.8]));
-    const end = [layout.end[0] + entry, layout.end[1]];
-    const d = `M${start} C${translated(layout.horn.at([42.2, 14.4]))} ${translated(layout.horn.at([43, 12.6]))} ${gulf} C${translated(layout.horn.at([48, 13.2]))} ${translated(layout.horn.at([50.8, 13]))} ${cape} C${[cape[0] + layout.width * .08, cape[1] + layout.height * .05]} ${[end[0] - layout.width * .08, end[1] + layout.height * .05]} ${end}`;
+    const approach = smooth((travel - .25) / .65);
+    const hornScale = 1.4 - .3 * approach;
+    const keralaScale = .6 + .3 * approach;
+    const hornX = layout.width * (.5 - .26 * approach);
+    const hornY = layout.height * .5;
+    const keralaX = layout.entryX + (layout.targetX - layout.entryX) * approach;
+    const keralaY = layout.height * .54;
+    const onHorn = point => { const [x, y] = layout.horn.at(point); return [hornX + x * hornScale, hornY + y * hornScale]; };
+    const onKerala = point => { const [x, y] = layout.india.at(point); return [keralaX + x * keralaScale, keralaY + y * keralaScale]; };
+    africa.querySelector('.map-outlines').setAttribute('transform', `translate(${hornX} ${hornY}) scale(${hornScale})`);
+    kerala.querySelector('path').setAttribute('transform', `translate(${keralaX} ${keralaY}) scale(${keralaScale})`);
+    kerala.style.opacity = smooth(approach / .25);
+    const place = (name, [x, y]) => { layout.labels[name].setAttribute('x', x); layout.labels[name].setAttribute('y', y); };
+    place('Ethiopia', onHorn([39.3, 8.6]));
+    const eritrea = onHorn([38.9, 19.2]);
+    place('Eritrea', [eritrea[0] - layout.landSize * 3.2 * (1 - approach), Math.max(layout.landSize, eritrea[1])]);
+    const somalia = onHorn([51.8, 6]);
+    place('Somalia', [somalia[0] - 18, Math.min(layout.height - layout.landSize, hornY + layout.horn.height * hornScale / 2 + layout.landSize)]);
+    const start = onHorn([41.3, 15.5]);
+    place('Red Sea', [start[0] + layout.landSize * 3.3, start[1] - layout.landSize * 1.5]);
+    const keralaTop = keralaY - layout.india.height * keralaScale / 2;
+    place('India', [keralaX, keralaTop - layout.landSize * 2.15]);
+    place('Kerala', [keralaX, keralaTop - layout.landSize * .9]);
+    place('Arabian Sea', [keralaX - layout.india.width * keralaScale * .3 - 8, keralaY + layout.india.height * keralaScale * .15]);
+    place('Indian Ocean', [keralaX, keralaY + layout.india.height * keralaScale / 2 + layout.landSize * 1.2]);
+    const gulf = onHorn([44, 12.4]);
+    const cape = onHorn([52.5, 11.8]);
+    const end = onKerala([75.65, 11.45]);
+    end[0] -= 8;
+    const d = `M${start} C${onHorn([42.2, 14.4])} ${onHorn([43, 12.6])} ${gulf} C${onHorn([48, 13.2])} ${onHorn([50.8, 13])} ${cape} C${[cape[0] + layout.width * .08, cape[1] + layout.height * .05]} ${[end[0] - layout.width * .08, end[1] + layout.height * .05]} ${end}`;
     trail.setAttribute('d', d);
     reveal.setAttribute('d', d);
     const length = trail.getTotalLength();
     reveal.setAttribute('stroke-dasharray', `${length} ${length}`);
     reveal.setAttribute('stroke-dashoffset', length * (1 - travel));
     const point = trail.getPointAtLength(length * travel);
-    boat.setAttribute('transform', `translate(${point.x} ${point.y}) scale(.7)`);
+    boat.setAttribute('transform', `translate(${point.x} ${point.y}) scale(.56)`);
+    // Follow the boat so the changing map scale does not pull it backwards onscreen.
+    const boatX = layout.startX + (layout.endX - layout.startX) * travel;
+    world.setAttribute('transform', `translate(${boatX - point.x} 0)`);
   }
 
   function rebuild() {
     if (!regions || !map.clientWidth || !map.clientHeight) return;
     const width = map.clientWidth, height = map.clientHeight;
-    const expanded = dialog.open;
-    const narrow = width < 500;
     svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
-    const horn = fit(['Ethiopia', 'Eritrea', 'Somalia'], width * .5, height * .50, width * .42, height * .66);
-    const shift = -width * .26;
-    const keralaSize = fit(['Kerala'], 0, 0, width * .504, height * .648);
-    const targetX = Math.min(width * .77, width - keralaSize.width / 2 - 14);
-    const india = fit(['Kerala'], targetX, height * .49, width * .504, height * .648);
+    const horn = fit(['Ethiopia', 'Eritrea', 'Somalia'], 0, 0, width * .42, height * .66);
+    const india = fit(['Kerala'], 0, 0, width * .504, height * .648);
+    const targetX = Math.min(width * .77, width - india.width * .9 / 2 - 14);
     const paths = africa.querySelector('.map-outlines');
     paths.replaceChildren();
     for (const name of ['Ethiopia', 'Eritrea', 'Somalia']) {
@@ -95,22 +116,18 @@ export function setupConnectionMap() {
     kerala.querySelector('path').setAttribute('d', outline('Kerala', india));
     const africaLabels = africa.querySelector('[data-map-labels]');
     africaLabels.replaceChildren();
-    label(africaLabels, 'Ethiopia', horn.at([39.3, 8.6]));
-    label(africaLabels, 'Eritrea', horn.at([38.9, 19.2]));
-    const somalia = horn.at([51.8, 6]);
-    label(africaLabels, 'Somalia', [somalia[0] - 18, height * .5 + horn.height / 2 + 14]);
-    const departure = horn.at([41.3, 15.5]);
-    label(africaLabels, 'Red Sea', [departure[0] + 54, departure[1] - 18], 'map-sea');
     const labels = kerala.querySelector('[data-map-labels]');
     labels.replaceChildren();
-    label(labels, 'Kerala', [targetX, height * .49 - india.height / 2 - (expanded ? 24 : 13)]);
-    label(labels, 'Arabian Sea', [targetX - india.width * .15, height * .60], 'map-sea', 'end');
-    label(labels, 'Indian Ocean', [Math.min(targetX, width - 49), height * .49 + india.height / 2 + (narrow ? 16 : 20)], 'map-sea');
-    const end = india.at([75.65, 11.45]);
-    end[0] -= 8;
+    const labelNodes = {};
+    for (const name of ['Ethiopia', 'Eritrea', 'Somalia']) labelNodes[name] = label(africaLabels, name, [0, 0]);
+    labelNodes['Red Sea'] = label(africaLabels, 'Red Sea', [0, 0], 'map-sea');
+    for (const name of ['India', 'Kerala']) labelNodes[name] = label(labels, name, [0, 0]);
+    labelNodes['Arabian Sea'] = label(labels, 'Arabian Sea', [0, 0], 'map-sea', 'end');
+    labelNodes['Indian Ocean'] = label(labels, 'Indian Ocean', [0, 0], 'map-sea');
+    const landSize = parseFloat(getComputedStyle(labelNodes.Kerala).fontSize);
     const mask = svg.querySelector('mask');
     for (const [key, value] of Object.entries({x: -width, y: -height, width: width * 4, height: height * 3})) mask.setAttribute(key, value);
-    layout = {width, height, horn, shift, entry: width * .75, end};
+    layout = {width, height, horn, india, targetX, entryX: width + india.width * .6 / 2 + 24, landSize, labels: labelNodes, startX: width * .5 + horn.at([41.3, 15.5])[0] * 1.4, endX: targetX + india.at([75.65, 11.45])[0] * .9 - 8};
     draw(reduced.matches || print.matches ? restingPhase : (currentTime() % duration) / duration);
   }
 
