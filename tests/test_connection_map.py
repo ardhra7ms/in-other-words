@@ -191,6 +191,12 @@ class ConnectionMapTests(unittest.TestCase):
 
     def test_reduced_motion_errors_and_expanded_accessibility(self):
         self.page.emulate_media(reduced_motion='reduce')
+        self.page.evaluate('''()=>new Promise(resolve=>{
+            const pause=document.querySelector('[data-map-pause]');
+            if(pause.hidden){resolve();return;}
+            const observer=new MutationObserver(()=>{if(pause.hidden){observer.disconnect();resolve();}});
+            observer.observe(pause,{attributes:true,attributeFilter:['hidden']});
+        })''')
         self.page.clock.run_for(32)
         self.assertTrue(self.page.locator('[data-map-pause]').is_hidden())
         position = self.page.locator('[data-map-boat]').get_attribute('transform')
