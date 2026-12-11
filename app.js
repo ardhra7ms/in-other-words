@@ -1,8 +1,10 @@
 import { alphabet, vowels, referenceAlphabet, doubtfulLetters, variants, discoveryLetters } from './alphabet.js?v=e8c4a2279b4c';
 import { setupTypingGuide } from './typing-guide.js?v=83948806e7dd';
 import { compose } from './script-converter.js?v=93dc59707d8b';
+import { setupConnectionMap } from './connection-map.js?v=640d8fcf560b';
 
 const $ = selector => document.querySelector(selector);
+const closeConnectionMap = setupConnectionMap();
 const exhibit = $('#tree-exhibit');
 const stage = $('#tree-stage');
 const field = $('#butterflies');
@@ -501,6 +503,7 @@ function route() {
   const current = routes.has(requested) ? requested : 'tree';
   if (requested && !routes.has(requested)) history.replaceState(null, '', '#tree');
   if (current !== 'write') closeTypingGuide();
+  if (current !== 'tree') closeConnectionMap(false);
   closeLetter();
   stopAudio();
   for (const name of routes) {

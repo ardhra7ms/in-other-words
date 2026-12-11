@@ -9,8 +9,9 @@
   <link rel="icon" href="assets/nib.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css?v=7e027d48b551">
   <link rel="stylesheet" href="exhibit.css?v=aed6bb5c395e">
+  <link rel="stylesheet" href="connection-map.css?v=983387025ea7">
   <script src="subtitle-motion.js?v=c4eb978ed23d" defer></script>
-  <script type="module" src="app.js?v=111705854f88"></script>
+  <script type="module" src="app.js?v=4eab267b1ae5"></script>
 </head>
 <body data-view="tree">
   <a class="skip-link" href="#main">Skip to the exhibit</a>
@@ -28,6 +29,25 @@
       <div class="tree-exhibit" id="tree-exhibit">
         <div class="exhibit-copy">
           <div class="exhibit-intro">
+            <div class="connection-map-slot" id="connection-map-slot">
+              <div id="connection-map" class="connection-map" data-paused="true">
+                <svg viewBox="0 0 430 200" role="img" aria-labelledby="map-title map-description">
+                  <title id="map-title">From the Red Sea to Kerala</title>
+                  <desc id="map-description">An illustrated journey, not to scale. A red paper boat travels from the Red Sea off Eritrea to Kerala. Ethiopia, Eritrea and Somalia stay in view on the left as Kerala enters from the right. The Arabian Sea is beside Kerala and the Indian Ocean below it.</desc>
+                  <metadata>Outlines: Natural Earth, public domain.</metadata>
+                  <defs><mask id="map-trail-mask" maskUnits="userSpaceOnUse"><path data-map-reveal fill="none" stroke="white" stroke-width="8"/></mask></defs>
+                  <g data-map-world>
+                    <g data-map-africa><g class="map-outlines"></g><g data-map-labels aria-hidden="true"></g></g>
+                    <path data-map-trail class="map-trail" mask="url(#map-trail-mask)"/>
+                    <g data-map-kerala><path class="map-outlines" data-region="Kerala"/><g data-map-labels aria-hidden="true"></g></g>
+                    <g data-map-boat class="map-boat" aria-hidden="true"><path fill="#ffb09f" d="M-14 0L-1-16V0Z"/><path fill="#ffd0c3" d="M1 0V-26L18 0Z"/><path fill="#ff8f7a" d="M-20 0H20L11 9H-11Z"/></g>
+                  </g>
+                </svg>
+                <button type="button" class="map-control map-expand" data-map-expand aria-label="Expand map" title="Expand map" aria-controls="connection-map-dialog" aria-expanded="false" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path class="map-expand-icon" d="M5 19L19 5M5 13v6h6M13 5h6v6"/><path class="map-close-icon" d="M6 6l12 12M18 6L6 18"/></svg></button>
+                <button type="button" class="map-control map-pause" data-map-pause aria-label="Pause map animation" title="Pause map animation" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path class="map-pause-icon" d="M9 5v14M15 5v14"/><path class="map-play-icon" d="M8 5l11 7-11 7Z"/></svg></button>
+                <p class="map-error" role="alert" hidden></p>
+              </div>
+            </div>
             <h1 id="tree-heading" class="page-title" tabindex="-1"><span class="title-gradient">In other<br><em>words</em></span></h1>
             <button type="button" class="exhibit-subtitle" id="tree-subtitle" aria-label="Pause letter animation" aria-describedby="subtitle-accessible" aria-pressed="false">Afaan Oromoo in Malayalam</button>
             <p class="intro-copy">Languages evolve as they lend and borrow.<br>Here's <em>Afaan Oromoo</em>, the mouth of the Oromoo people of Ethiopia, reimagined in <em>Malayalam</em> from Southern India.</p>
@@ -116,6 +136,7 @@
       </article>
     </section>
   </main>
+  <dialog id="connection-map-dialog" class="connection-map-dialog" aria-label="Expanded map"></dialog>
   <dialog id="typing-guide" class="typing-guide" aria-labelledby="typing-guide-heading">
     <header class="typing-guide-header"><h2 id="typing-guide-heading">Typing guide</h2><button type="button" class="text-action close-typing-guide" autofocus>Close</button></header>
     <p class="field-note">Latin letters and typing sequences. Uppercase and lowercase both work.</p>
