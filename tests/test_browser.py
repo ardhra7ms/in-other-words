@@ -805,6 +805,26 @@ class ExhibitTests(unittest.TestCase):
         self.page.emulate_media(reduced_motion='reduce')
         self.assertEqual(first.evaluate('el => getComputedStyle(el).animationName'), 'none')
 
+    def test_shared_small_text_across_routes_and_viewports(self):
+        selectors = {
+            'tree': ['.exhibit-bottom .script-link-label', '#note-audio span'],
+            'write': ['label[for="latin-input"]', '#script-output-heading', '#save-draft', '#clear-input', '#open-typing-guide', '#print-writing'],
+            'script': ['#print-script .script-link-label', '#speaker-hint-text'],
+            'story': [],
+        }
+        for width in [1440, 900, 390, 320]:
+            self.page.set_viewport_size({'width': width, 'height': 1000})
+            for route, labels in selectors.items():
+                self.navigate(route)
+                if route == 'tree':
+                    self.page.locator('.butterfly').first.focus()
+                    self.page.locator('#letter-note').wait_for(state='visible')
+                for selector in ['.site-footer p', *labels]:
+                    with self.subTest(width=width, route=route, selector=selector):
+                        label = self.page.locator(selector)
+                        self.assertTrue(label.is_visible())
+                        self.assertEqual(label.evaluate('el=>getComputedStyle(el).fontSize'), '14px')
+
     def test_chart_print_button_and_small_underlined_script_link(self):
         link = self.page.locator('.exhibit-bottom > a')
         self.assertEqual(link.locator('.script-link-label').inner_text(), 'See the script')
@@ -1184,7 +1204,7 @@ class ExhibitTests(unittest.TestCase):
                 self.assertGreaterEqual(footer_bounds['y'], tree['y'] + tree['height'])
                 self.assertEqual(footer.evaluate('el => getComputedStyle(el).textAlign'), 'center')
                 self.assertAlmostEqual(footer_bounds['x'] + footer_bounds['width'] / 2, self.page.evaluate('document.documentElement.clientWidth') / 2, delta=1)
-                self.assertEqual(footer.evaluate('el => getComputedStyle(el).fontSize'), '13px')
+                self.assertEqual(footer.evaluate('el => getComputedStyle(el).fontSize'), '14px')
                 self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'), width)
 
     def test_copyright_follows_content_and_scrolls_on_every_route(self):
