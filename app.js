@@ -1,7 +1,7 @@
 import { alphabet, vowels, referenceAlphabet, doubtfulLetters, variants, discoveryLetters } from './alphabet.js?v=e8c4a2279b4c';
 import { setupTypingGuide } from './typing-guide.js?v=83948806e7dd';
 import { compose } from './script-converter.js?v=93dc59707d8b';
-import { setupConnectionMap } from './connection-map.js?v=bb3d835a50fa';
+import { setupConnectionMap } from './connection-map.js?v=b74d9f74b2d3';
 
 const $ = selector => document.querySelector(selector);
 const closeConnectionMap = setupConnectionMap();

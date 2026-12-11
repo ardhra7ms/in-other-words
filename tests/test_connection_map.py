@@ -61,6 +61,9 @@ class ConnectionMapTests(unittest.TestCase):
             heading = self.page.locator('#tree-heading').bounding_box()
             expand = self.page.locator('[data-map-expand]').bounding_box()
             self.assertAlmostEqual(heading['y'] - box['y'] - box['height'], 20, delta=1)
+            intro = self.page.locator('.exhibit-intro').bounding_box()
+            self.assertAlmostEqual(box['width'], intro['width'] * .85, delta=1)
+            self.assertAlmostEqual(box['height'], (220 if width <= 700 else 200) * .85, delta=1)
             self.assertAlmostEqual(expand['y'], box['y'] + 1, delta=1)
             self.assertAlmostEqual(expand['x'] + expand['width'], box['x'] + box['width'] - 1, delta=1)
             self.assertGreaterEqual(expand['width'], 44)
@@ -73,8 +76,9 @@ class ConnectionMapTests(unittest.TestCase):
             self.assertEqual(self.page.locator('#connection-map').evaluate('el=>getComputedStyle(el).borderTopWidth'), '0px')
             self.assertEqual(self.page.locator('#connection-map').evaluate('el=>getComputedStyle(el).overflow'), 'hidden')
             self.assertEqual(self.page.locator('#connection-map').evaluate('el=>getComputedStyle(el).borderTopLeftRadius'), '12px')
-            self.assertNotIn('url(', self.page.locator('#connection-map').evaluate('el=>getComputedStyle(el,"::before").backgroundImage'))
-            self.assertIn('radial-gradient', self.page.locator('#connection-map').evaluate('el=>getComputedStyle(el,"::before").backgroundImage'))
+            self.assertIn('map-waves.png', self.page.locator('#connection-map').evaluate('el=>getComputedStyle(el,"::before").backgroundImage'))
+            self.assertEqual(self.page.locator('#connection-map').evaluate('el=>getComputedStyle(el,"::before").animationTimingFunction'), 'linear')
+            self.assertEqual(self.page.locator('[data-map-pause]').count(), 0)
             self.assertEqual(self.page.locator('body').evaluate('el=>getComputedStyle(el).animationName'), 'none')
             self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
 
@@ -85,18 +89,19 @@ class ConnectionMapTests(unittest.TestCase):
             self.page.clock.run_for(32)
             africa = self.page.locator('[data-map-africa] .map-outlines')
             kerala_path = self.page.locator('[data-region="Kerala"]')
-            self.assertAlmostEqual(africa.evaluate('el=>el.transform.baseVal.consolidate().matrix.a'), 1.4, places=4)
-            self.assertAlmostEqual(kerala_path.evaluate('el=>el.transform.baseVal.consolidate().matrix.a'), .6, places=4)
-            self.assertEqual(self.page.locator('[data-map-kerala]').evaluate('el=>getComputedStyle(el).opacity'), '0')
+            self.assertGreater(africa.evaluate('el=>el.transform.baseVal.consolidate().matrix.a'), 1.39)
+            self.assertLess(africa.evaluate('el=>el.transform.baseVal.consolidate().matrix.a'), 1.4)
+            self.assertGreater(kerala_path.evaluate('el=>el.transform.baseVal.consolidate().matrix.a'), .6)
+            self.assertLess(kerala_path.evaluate('el=>el.transform.baseVal.consolidate().matrix.a'), .61)
             self.page.clock.fast_forward(8000)
             self.assertGreater(africa.evaluate('el=>el.transform.baseVal.consolidate().matrix.a'), 1.1)
             self.assertLess(africa.evaluate('el=>el.transform.baseVal.consolidate().matrix.a'), 1.4)
             self.assertGreater(kerala_path.evaluate('el=>el.transform.baseVal.consolidate().matrix.a'), .6)
             self.assertLess(kerala_path.evaluate('el=>el.transform.baseVal.consolidate().matrix.a'), .9)
-            self.page.clock.fast_forward(7000)
+            self.page.clock.fast_forward(4200)
             box = self.page.locator('#connection-map').bounding_box()
-            self.assertAlmostEqual(africa.evaluate('el=>el.transform.baseVal.consolidate().matrix.a'), 1.1, places=4)
-            self.assertAlmostEqual(kerala_path.evaluate('el=>el.transform.baseVal.consolidate().matrix.a'), .9, places=4)
+            self.assertAlmostEqual(africa.evaluate('el=>el.transform.baseVal.consolidate().matrix.a'), 1.1, delta=.003)
+            self.assertAlmostEqual(kerala_path.evaluate('el=>el.transform.baseVal.consolidate().matrix.a'), .9, delta=.003)
             self.assertEqual(self.page.locator('[data-map-kerala]').evaluate('el=>getComputedStyle(el).opacity'), '1')
             kerala = self.page.locator('[data-region="Kerala"]').bounding_box()
             self.assertGreater(kerala['x'], box['x'])
@@ -110,7 +115,8 @@ class ConnectionMapTests(unittest.TestCase):
             self.page.clock.run_for(32)
         self.page.locator('[data-map-expand]').click()
         self.page.clock.run_for(32)
-        self.page.clock.fast_forward(15000)
+        self.page.emulate_media(reduced_motion='reduce')
+        self.wait_for_reduced_motion()
         box = self.page.locator('#connection-map').bounding_box()
         land = self.page.locator('[data-region="Kerala"]').bounding_box()
         self.assertGreater(land['x'], box['x'])
@@ -130,13 +136,43 @@ class ConnectionMapTests(unittest.TestCase):
         self.assertEqual(self.page.locator('[data-region="Eritrea"]').get_attribute('d').count('M'), 1)
         self.assertNotIn('Kozhikode', self.page.locator('#connection-map').text_content())
 
+    def test_sine_wave_gradients_are_soft_dark_and_move_right(self):
+        result = self.page.locator('#connection-map').evaluate(r'''async map=>{
+            const css=getComputedStyle(map,'::before');
+            const url=css.backgroundImage.match(/url\("?([^"\\)]+)"?\)/)[1];
+            const image=new Image();image.src=url;await image.decode();
+            const canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height;
+            const context=canvas.getContext('2d');context.drawImage(image,0,0);
+            const pixels=context.getImageData(0,0,canvas.width,canvas.height).data;
+            let purple=0,brown=0,maxEdge=0;
+            for(let y=0;y<canvas.height;y++)for(let x=0;x<canvas.width;x++){
+                const i=(y*canvas.width+x)*4;
+                if(pixels[i+2]>pixels[i]&&pixels[i]<64&&pixels[i+1]<40)purple++;
+                if(pixels[i]>pixels[i+2]*1.3&&pixels[i]>pixels[i+1])brown++;
+                for(const next of [x+1<canvas.width?i+4:i,y+1<canvas.height?i+canvas.width*4:i])for(let channel=0;channel<3;channel++)maxEdge=Math.max(maxEdge,Math.abs(pixels[i+channel]-pixels[next+channel]));
+            }
+            const centre=x=>{let weighted=0,total=0;for(let y=0;y<canvas.height;y++){const i=(y*canvas.width+x)*4;const weight=Math.max(0,pixels[i+2]-pixels[i]);weighted+=y*weight;total+=weight;}return weighted/total;};
+            const wave=map.getAnimations({subtree:true}).find(animation=>animation.animationName==='map-colour-drift');
+            wave.pause();wave.currentTime=0;
+            const from=parseFloat(getComputedStyle(map,'::before').backgroundPositionX);
+            wave.currentTime=1000;
+            const to=parseFloat(getComputedStyle(map,'::before').backgroundPositionX);
+            return {purple,brown,maxEdge,waveRise:centre(canvas.width*3/4)-centre(canvas.width/4),height:canvas.height,shift:to-from,period:parseFloat(getComputedStyle(map).getPropertyValue('--map-wave-period')),direction:css.animationDirection};
+        }''')
+        self.assertGreater(result['purple'], 0)
+        self.assertGreater(result['brown'], 0)
+        self.assertLessEqual(result['maxEdge'], 4)
+        self.assertGreater(result['waveRise'], result['height'] * .15)
+        self.assertAlmostEqual(result['shift'], result['period'] / 6, delta=.1)
+        self.assertEqual(result['direction'], 'normal')
+
     def test_paper_boat_faces_touch_and_route_stays_off_land(self):
         start = self.page.locator('[data-map-boat]').get_attribute('transform')
         faces = self.page.locator('[data-map-boat] path').evaluate_all('nodes=>nodes.map(el=>{const box=el.getBBox();return {top:box.y,bottom:box.y+box.height};})')
         self.assertEqual(faces[0]['bottom'], faces[2]['top'])
         self.assertEqual(faces[1]['bottom'], faces[2]['top'])
-        previous_x = None
-        for advance in [0, *([500] * 30)]:
+        positions = []
+        for advance in [0, *([500] * 24)]:
             self.page.clock.fast_forward(advance)
             lands = self.page.evaluate('''() => {
                 const boat=document.querySelector('[data-map-boat]');
@@ -145,18 +181,21 @@ class ConnectionMapTests(unittest.TestCase):
             }''')
             self.assertEqual(lands, [])
             x = self.page.locator('[data-map-boat]').evaluate('el=>new DOMPoint(0,0).matrixTransform(el.getCTM()).x')
-            if previous_x is not None:
-                self.assertGreaterEqual(x + .01, previous_x)
-            previous_x = x
-        self.assertAlmostEqual(self.page.locator('[data-map-boat]').evaluate('el=>el.transform.baseVal.consolidate().matrix.a'), .56, places=4)
-        self.page.clock.fast_forward(5000)
+            positions.append(x)
+        steps = [b - a for a, b in zip(positions, positions[1:])]
+        self.assertGreater(min(steps), 0)
+        for step in steps:
+            self.assertAlmostEqual(step, steps[0], delta=.01)
+        self.assertAlmostEqual(self.page.locator('[data-map-boat]').evaluate('el=>el.transform.baseVal.consolidate().matrix.a'), .504, places=4)
+        self.page.clock.fast_forward(8000)
         scale = self.page.locator('[data-map-africa] .map-outlines').evaluate('el=>el.transform.baseVal.consolidate().matrix.a')
         self.assertGreater(scale, 1.1)
         self.assertLess(scale, 1.4)
         self.page.clock.fast_forward(4700)
-        self.assertEqual(self.page.locator('[data-map-boat]').get_attribute('transform'), start)
+        self.assertNotEqual(self.page.locator('[data-map-boat]').get_attribute('transform'), start)
+        self.assertLess(self.page.locator('[data-map-africa] .map-outlines').evaluate('el=>el.transform.baseVal.consolidate().matrix.a'), 1.4)
 
-    def test_expand_escape_focus_route_cleanup_and_pause(self):
+    def test_expand_escape_focus_and_route_cleanup(self):
         expand = self.page.get_by_role('button', name='Expand map', exact=True)
         expand.focus()
         expand.press('Enter')
@@ -167,15 +206,7 @@ class ConnectionMapTests(unittest.TestCase):
         for _ in range(4):
             self.page.keyboard.press('Tab')
             self.assertFalse(self.page.locator('.site-header').evaluate('el=>el.contains(document.activeElement)'))
-        self.page.clock.fast_forward(9000)
-        self.page.get_by_role('button', name='Pause map animation').click()
-        position = self.page.locator('[data-map-boat]').get_attribute('transform')
-        self.page.clock.fast_forward(5000)
-        self.assertEqual(self.page.locator('[data-map-boat]').get_attribute('transform'), position)
-        self.assertEqual(self.page.locator('#connection-map').evaluate('el=>getComputedStyle(el,"::before").animationPlayState'), 'paused')
-        self.page.get_by_role('button', name='Play map animation').click()
-        self.page.clock.fast_forward(1000)
-        self.assertNotEqual(self.page.locator('[data-map-boat]').get_attribute('transform'), position)
+        self.assertEqual(dialog.get_by_role('button').count(), 1)
         self.page.keyboard.press('Escape')
         self.page.clock.run_for(32)
         self.assertFalse(dialog.is_visible())
@@ -189,16 +220,18 @@ class ConnectionMapTests(unittest.TestCase):
         self.assertIsNone(self.page.locator('body').get_attribute('data-map-expanded'))
         self.assertEqual(self.page.locator('#connection-map').get_attribute('data-paused'), 'true')
 
-    def test_reduced_motion_errors_and_expanded_accessibility(self):
-        self.page.emulate_media(reduced_motion='reduce')
+    def wait_for_reduced_motion(self):
         self.page.evaluate('''()=>new Promise(resolve=>{
-            const pause=document.querySelector('[data-map-pause]');
-            if(pause.hidden){resolve();return;}
-            const observer=new MutationObserver(()=>{if(pause.hidden){observer.disconnect();resolve();}});
-            observer.observe(pause,{attributes:true,attributeFilter:['hidden']});
+            const map=document.querySelector('#connection-map');
+            if(map.dataset.paused==='true'){resolve();return;}
+            const observer=new MutationObserver(()=>{if(map.dataset.paused==='true'){observer.disconnect();resolve();}});
+            observer.observe(map,{attributes:true,attributeFilter:['data-paused']});
         })''')
         self.page.clock.run_for(32)
-        self.assertTrue(self.page.locator('[data-map-pause]').is_hidden())
+
+    def test_reduced_motion_errors_and_expanded_accessibility(self):
+        self.page.emulate_media(reduced_motion='reduce')
+        self.wait_for_reduced_motion()
         position = self.page.locator('[data-map-boat]').get_attribute('transform')
         self.page.clock.fast_forward(3000)
         self.assertEqual(self.page.locator('[data-map-boat]').get_attribute('transform'), position)

@@ -10,20 +10,17 @@ export function setupConnectionMap() {
   const reveal = map.querySelector('[data-map-reveal]');
   const world = map.querySelector('[data-map-world]');
   const expand = map.querySelector('[data-map-expand]');
-  const pause = map.querySelector('[data-map-pause]');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const print = matchMedia('print');
   const duration = 32000 / 1.3;
-  const restingPhase = .62;
+  const restingPhase = .5;
   const clamp = value => Math.max(0, Math.min(1, value));
-  const smooth = value => { const t = clamp(value); return t * t * (3 - 2 * t); };
   const project = ([lon, lat]) => [lon * Math.cos(Math.PI / 15), -lat];
   let regions;
   let layout;
   let elapsed = 0;
   let startedAt = 0;
   let moving = false;
-  let userPaused = false;
   let frame;
   let restoreFocus = true;
 
@@ -55,8 +52,8 @@ export function setupConnectionMap() {
 
   function draw(phase) {
     if (!layout) return;
-    const travel = phase < .10 ? 0 : phase < .55 ? smooth((phase - .10) / .45) : phase < .70 ? 1 : 1 - smooth((phase - .70) / .30);
-    const approach = smooth((travel - .25) / .65);
+    const travel = phase < .5 ? phase * 2 : (1 - phase) * 2;
+    const approach = travel;
     const hornScale = 1.4 - .3 * approach;
     const keralaScale = .6 + .3 * approach;
     const hornX = layout.width * (.5 - .26 * approach);
@@ -67,7 +64,7 @@ export function setupConnectionMap() {
     const onKerala = point => { const [x, y] = layout.india.at(point); return [keralaX + x * keralaScale, keralaY + y * keralaScale]; };
     africa.querySelector('.map-outlines').setAttribute('transform', `translate(${hornX} ${hornY}) scale(${hornScale})`);
     kerala.querySelector('path').setAttribute('transform', `translate(${keralaX} ${keralaY}) scale(${keralaScale})`);
-    kerala.style.opacity = smooth(approach / .25);
+    kerala.style.opacity = clamp(approach / .25);
     const place = (name, [x, y]) => { layout.labels[name].setAttribute('x', x); layout.labels[name].setAttribute('y', y); };
     place('Ethiopia', onHorn([39.3, 8.6]));
     const eritrea = onHorn([38.9, 19.2]);
@@ -92,7 +89,7 @@ export function setupConnectionMap() {
     reveal.setAttribute('stroke-dasharray', `${length} ${length}`);
     reveal.setAttribute('stroke-dashoffset', length * (1 - travel));
     const point = trail.getPointAtLength(length * travel);
-    boat.setAttribute('transform', `translate(${point.x} ${point.y}) scale(.56)`);
+    boat.setAttribute('transform', `translate(${point.x} ${point.y}) scale(.504)`);
     // Follow the boat so the changing map scale does not pull it backwards onscreen.
     const boatX = layout.startX + (layout.endX - layout.startX) * travel;
     world.setAttribute('transform', `translate(${boatX - point.x} 0)`);
@@ -101,6 +98,7 @@ export function setupConnectionMap() {
   function rebuild() {
     if (!regions || !map.clientWidth || !map.clientHeight) return;
     const width = map.clientWidth, height = map.clientHeight;
+    map.style.setProperty('--map-wave-period', `${width}px`);
     svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
     const horn = fit(['Ethiopia', 'Eritrea', 'Somalia'], 0, 0, width * .42, height * .66);
     const india = fit(['Kerala'], 0, 0, width * .504, height * .648);
@@ -142,14 +140,9 @@ export function setupConnectionMap() {
     cancelAnimationFrame(frame);
     const still = reduced.matches || print.matches;
     const inactive = document.body.dataset.view !== 'tree' || document.hidden;
-    map.dataset.paused = `${still || userPaused || inactive}`;
-    pause.hidden = reduced.matches;
-    const action = userPaused ? 'Play map animation' : 'Pause map animation';
-    pause.setAttribute('aria-label', action);
-    pause.title = action;
-    pause.dataset.play = String(userPaused);
+    map.dataset.paused = `${still || inactive}`;
     draw(still ? restingPhase : (elapsed % duration) / duration);
-    if (layout && !still && !userPaused && !inactive) {
+    if (layout && !still && !inactive) {
       startedAt = performance.now();
       moving = true;
       frame = requestAnimationFrame(tick);
@@ -190,7 +183,6 @@ export function setupConnectionMap() {
     synchronize();
   });
   dialog.addEventListener('close', restore);
-  pause.addEventListener('click', () => { userPaused = !userPaused; synchronize(); });
   reduced.addEventListener('change', synchronize);
   print.addEventListener('change', synchronize);
   document.addEventListener('visibilitychange', synchronize);
@@ -213,7 +205,6 @@ export function setupConnectionMap() {
     regions = payload.regions;
     rebuild();
     expand.disabled = false;
-    pause.disabled = false;
     synchronize();
   }
   load();
