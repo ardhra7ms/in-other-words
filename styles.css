@@ -2,7 +2,7 @@
 @font-face { font-family: Cormorant; src: url('assets/fonts/cormorant-italic.woff2') format('woff2'); font-weight: 400 600; font-style: italic; font-display: swap; }
 @font-face { font-family: Syne; src: url('assets/fonts/syne.woff2') format('woff2'); font-weight: 400 700; font-style: normal; font-display: swap; }
 
-:root { --ink: #29212e; --muted: #6b616e; --violet: #a600ff; --lime: #adff00; --line: #ded8e1; --paper: #faf6eb; --surface: #fff; --tree-ground: #2b2725; --serif: Cormorant, Georgia, serif; --sans: Syne, sans-serif; --text-small: 14px; }
+:root { --ink: #29212e; --muted: #6b616e; --violet: #a600ff; --lime: #adff00; --line: #ded8e1; --paper: #faf6eb; --surface: #fff; --tree-ground: #2b2725; --serif: Cormorant, Georgia, serif; --sans: Syne, sans-serif; --text-small: 14px; --text-caption: 12px; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { scroll-behavior: smooth; scrollbar-gutter: stable; scroll-padding-bottom: 16px; }
@@ -122,7 +122,7 @@ body { --typing-guide-width: 440px; }
 .typing-guide-vowels, .typing-guide-patterns { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .typing-guide-vowels > li { display: grid; gap: 6px; }
 .typing-guide-key { display: grid; place-items: center; min-height: 44px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: 500 23px/1.4 var(--sans); }
-.typing-guide-hint { display: block; margin-top: 8px; text-align: center; font-size: 12px; line-height: 1.5; }
+.typing-guide-hint { display: block; margin-top: 8px; text-align: center; font-size: var(--text-caption); line-height: 1.5; }
 body[data-typing-guide-mode='modal'] { overflow: hidden; }
 @media (min-width: 1200px) { body[data-typing-guide-mode='docked'] { padding-right: var(--typing-guide-width); } }
 @media (max-width: 480px) { .typing-guide { padding: 20px; } .typing-guide-key { font-size: 21px; } }

@@ -69,10 +69,7 @@ class ConnectionMapTests(unittest.TestCase):
             self.assertGreaterEqual(expand['width'], 44)
             self.assertGreaterEqual(expand['height'], 44)
             self.assertEqual(self.page.locator('.map-place').first.evaluate('el=>getComputedStyle(el).fontFamily'), 'Syne, sans-serif')
-            land_size = self.page.locator('.map-place').first.evaluate('el=>parseFloat(getComputedStyle(el).fontSize)')
-            sea_sizes = self.page.locator('.map-sea').evaluate_all('nodes=>nodes.map(el=>parseFloat(getComputedStyle(el).fontSize))')
-            for size in sea_sizes:
-                self.assertAlmostEqual(size, land_size * .8, places=2)
+            self.assert_map_type_matches_shared_scale()
             self.assertEqual(self.page.locator('#connection-map').evaluate('el=>getComputedStyle(el).borderTopWidth'), '0px')
             self.assertEqual(self.page.locator('#connection-map').evaluate('el=>getComputedStyle(el).overflow'), 'hidden')
             self.assertEqual(self.page.locator('#connection-map').evaluate('el=>getComputedStyle(el).borderTopLeftRadius'), '12px')
@@ -107,9 +104,10 @@ class ConnectionMapTests(unittest.TestCase):
             self.assertGreater(kerala['x'], box['x'])
             self.assertLess(kerala['x'] + kerala['width'], box['x'] + box['width'])
             self.assert_labels_do_not_overlap()
-            india = self.page.get_by_text('India', exact=True).bounding_box()
-            name = self.page.get_by_text('Kerala', exact=True).bounding_box()
-            self.assertLess(india['y'] + india['height'], name['y'])
+            name = self.page.get_by_text('Kerala, India', exact=True).bounding_box()
+            self.assertLess(name['y'] + name['height'], kerala['y'])
+            self.assertGreaterEqual(name['x'], box['x'])
+            self.assertLessEqual(name['x'] + name['width'], box['x'] + box['width'])
             self.page.reload()
             self.page.wait_for_function('!document.querySelector("[data-map-expand]").disabled')
             self.page.clock.run_for(32)
@@ -144,27 +142,56 @@ class ConnectionMapTests(unittest.TestCase):
             const canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height;
             const context=canvas.getContext('2d');context.drawImage(image,0,0);
             const pixels=context.getImageData(0,0,canvas.width,canvas.height).data;
-            let purple=0,brown=0,maxEdge=0;
+            let purple=0,brown=0,maxEdge=0,maxPurpleContrast=0;
             for(let y=0;y<canvas.height;y++)for(let x=0;x<canvas.width;x++){
                 const i=(y*canvas.width+x)*4;
-                if(pixels[i+2]>pixels[i]&&pixels[i]<64&&pixels[i+1]<40)purple++;
+                if(pixels[i+2]>pixels[i+1]&&pixels[i+2]>pixels[i]*.6)purple++;
+                maxPurpleContrast=Math.max(maxPurpleContrast,pixels[i+2]-pixels[i+1]);
                 if(pixels[i]>pixels[i+2]*1.3&&pixels[i]>pixels[i+1])brown++;
                 for(const next of [x+1<canvas.width?i+4:i,y+1<canvas.height?i+canvas.width*4:i])for(let channel=0;channel<3;channel++)maxEdge=Math.max(maxEdge,Math.abs(pixels[i+channel]-pixels[next+channel]));
             }
-            const centre=x=>{let weighted=0,total=0;for(let y=0;y<canvas.height;y++){const i=(y*canvas.width+x)*4;const weight=Math.max(0,pixels[i+2]-pixels[i]);weighted+=y*weight;total+=weight;}return weighted/total;};
+            const centre=x=>{let weighted=0,total=0;for(let y=0;y<canvas.height;y++){const i=(y*canvas.width+x)*4;const weight=Math.max(0,pixels[i+2]-pixels[i+1]);weighted+=y*weight;total+=weight;}return weighted/total;};
             const wave=map.getAnimations({subtree:true}).find(animation=>animation.animationName==='map-colour-drift');
             wave.pause();wave.currentTime=0;
             const from=parseFloat(getComputedStyle(map,'::before').backgroundPositionX);
             wave.currentTime=1000;
             const to=parseFloat(getComputedStyle(map,'::before').backgroundPositionX);
-            return {purple,brown,maxEdge,waveRise:centre(canvas.width*3/4)-centre(canvas.width/4),height:canvas.height,shift:to-from,period:parseFloat(getComputedStyle(map).getPropertyValue('--map-wave-period')),direction:css.animationDirection};
+            return {purple,brown,maxEdge,maxPurpleContrast,waveRise:centre(canvas.width*3/4)-centre(canvas.width/4),height:canvas.height,shift:to-from,period:parseFloat(getComputedStyle(map).getPropertyValue('--map-wave-period')),direction:css.animationDirection};
         }''')
         self.assertGreater(result['purple'], 0)
         self.assertGreater(result['brown'], 0)
+        self.assertLessEqual(result['maxPurpleContrast'], 5)
         self.assertLessEqual(result['maxEdge'], 4)
         self.assertGreater(result['waveRise'], result['height'] * .15)
         self.assertAlmostEqual(result['shift'], result['period'] / 6, delta=.1)
         self.assertEqual(result['direction'], 'normal')
+
+    def assert_map_type_matches_shared_scale(self):
+        sizes = self.page.evaluate('''()=>{
+            const style=el=>{const css=getComputedStyle(el);return [css.fontFamily,css.fontSize,css.fontWeight,css.fontStyle];};
+            const footer=style(document.querySelector('.site-footer'));
+            const caption=getComputedStyle(document.documentElement).getPropertyValue('--text-caption').trim();
+            return {footer,primary:[...document.querySelectorAll('.map-place:not(.map-place-secondary)')].map(style),
+                secondary:[...document.querySelectorAll('.map-place-secondary,.map-sea')].map(style),caption};
+        }''')
+        self.assertEqual(sizes['footer'][1], '14px')
+        self.assertEqual(len(sizes['primary']), 2)
+        for style in sizes['primary']:
+            self.assertEqual(style, sizes['footer'])
+        self.assertEqual(len(sizes['secondary']), 5)
+        for style in sizes['secondary']:
+            self.assertEqual(style, [sizes['footer'][0], sizes['caption'], sizes['footer'][2], sizes['footer'][3]])
+
+    def test_expanded_map_keeps_shared_type_hierarchy(self):
+        self.page.emulate_media(reduced_motion='reduce')
+        self.wait_for_reduced_motion()
+        self.page.locator('[data-map-expand]').click()
+        for width in [1440, 768, 390, 320]:
+            self.page.set_viewport_size({'width':width, 'height':1000})
+            self.settle_layout()
+            self.page.clock.run_for(32)
+            self.assert_map_type_matches_shared_scale()
+            self.assert_labels_do_not_overlap()
 
     def test_paper_boat_faces_touch_and_route_stays_off_land(self):
         start = self.page.locator('[data-map-boat]').get_attribute('transform')

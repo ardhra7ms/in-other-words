@@ -74,8 +74,7 @@ export function setupConnectionMap() {
     const start = onHorn([41.3, 15.5]);
     place('Red Sea', [start[0] + layout.landSize * 3.3, start[1] - layout.landSize * 1.5]);
     const keralaTop = keralaY - layout.india.height * keralaScale / 2;
-    place('India', [keralaX, keralaTop - layout.landSize * 2.15]);
-    place('Kerala', [keralaX, keralaTop - layout.landSize * .9]);
+    place('Kerala, India', [keralaX, keralaTop - layout.landSize * .9]);
     place('Arabian Sea', [keralaX - layout.india.width * keralaScale * .3 - 8, keralaY + layout.india.height * keralaScale * .15]);
     place('Indian Ocean', [keralaX, keralaY + layout.india.height * keralaScale / 2 + layout.landSize * 1.2]);
     const gulf = onHorn([44, 12.4]);
@@ -117,12 +116,12 @@ export function setupConnectionMap() {
     const labels = kerala.querySelector('[data-map-labels]');
     labels.replaceChildren();
     const labelNodes = {};
-    for (const name of ['Ethiopia', 'Eritrea', 'Somalia']) labelNodes[name] = label(africaLabels, name, [0, 0]);
+    for (const name of ['Ethiopia', 'Eritrea', 'Somalia']) labelNodes[name] = label(africaLabels, name, [0, 0], name === 'Ethiopia' ? 'map-place' : 'map-place map-place-secondary');
     labelNodes['Red Sea'] = label(africaLabels, 'Red Sea', [0, 0], 'map-sea');
-    for (const name of ['India', 'Kerala']) labelNodes[name] = label(labels, name, [0, 0]);
+    labelNodes['Kerala, India'] = label(labels, 'Kerala, India', [0, 0]);
     labelNodes['Arabian Sea'] = label(labels, 'Arabian Sea', [0, 0], 'map-sea', 'end');
     labelNodes['Indian Ocean'] = label(labels, 'Indian Ocean', [0, 0], 'map-sea');
-    const landSize = parseFloat(getComputedStyle(labelNodes.Kerala).fontSize);
+    const landSize = parseFloat(getComputedStyle(labelNodes['Kerala, India']).fontSize);
     const mask = svg.querySelector('mask');
     for (const [key, value] of Object.entries({x: -width, y: -height, width: width * 4, height: height * 3})) mask.setAttribute(key, value);
     layout = {width, height, horn, india, targetX, entryX: width + india.width * .6 / 2 + 24, landSize, labels: labelNodes, startX: width * .5 + horn.at([41.3, 15.5])[0] * 1.4, endX: targetX + india.at([75.65, 11.45])[0] * .9 - 8};
